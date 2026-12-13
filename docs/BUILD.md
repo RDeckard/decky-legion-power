@@ -1,4 +1,4 @@
-# Building Legion Power 0.6.3
+# Building Legion Power 0.6.4
 
 Tested locally with Linux, Node 24.22.3, pnpm 11.25.0 and Python 3.14.4. Build as an ordinary user. No Steam installation or elevated privileges are needed.
 
@@ -27,7 +27,7 @@ The tracker reads Steam’s in-memory AC state once per second while active and 
 
 Each Slow Charger choice has its own explanation. Banner and Hide alert expose a read-only history dialog. Its three progress bars use the same thresholds as the recommendation. Changing a download option updates the hint for that control without starting a session.
 
-A banner needs an observed transition from disconnected or normal AC to slow AC. Only a sampled disconnect rearms it. Manual dialog requests still count toward the quiet period. The independent drain detector compares endpoints and the midpoint over five minutes on AC, using three-sample medians to reject outliers. It requires two points overall and at least 0.4 points per half. Interruptions reset the window. A sustained loss can be missed at slower rates.
+A banner needs an observed transition from disconnected or normal AC to slow AC. Only a sampled disconnect rearms it. Manual dialog requests still count toward the quiet period. The independent drain detector compares endpoints and the midpoint over five minutes on AC, using three-sample medians to reject outliers. It requires two points overall and at least 0.4 points per half. The panel uses those same rounded endpoints only after a complete window and only when they differ. The alert and panel share a localized time label. Sampling while alerts are off cannot use up the one alert per connection. Interruptions reset the window. A sustained loss can be missed at slower rates.
 
 Full reads the platform profile directly from the lenovo-wmi-gamezone driver. On the 83N6 it matched SteamOS Manager. With notifications on, a change must survive two polls two seconds apart. No power budget is inferred. Display sessions use the Gamescope screen controls and a transient idle inhibitor. Steam's sleep settings and power button are untouched.
 
@@ -41,7 +41,7 @@ Full offers a default-on **Temporary Quiet profile** switch for each session. Th
 
 - Test a multi-game queue, a handoff, a new job in the last minute, loss of Steam connectivity, manual cancellation, a timed cutoff and an actual sleep/resume cycle. Check long sessions against the device’s normal idle timeout. Verify fallback behavior with an unsupported model.
 - Compare banner and silent modes during a real slow-charge event, replug and repeated renegotiation. Check a steady conservation plateau, a brief dip, then a confirmed decline.
-- Compare the current profile with SteamOS Manager before and after Legion R + Y and resume. Check an actual transfer on the handheld panel and dock separately. Test A, B, unplugging, pausing, timeout, worker recovery and game launch. Verify that no inhibitor remains.
+- Compare the current profile with SteamOS Manager before and after switching profiles with Quick Access + Y and after resume. Check an actual transfer on the handheld panel and dock separately. Test A, B, unplugging, pausing, timeout, worker recovery and game launch. Verify that no inhibitor remains.
 
 - Install Filter on a fresh profile. Confirm the warning is initially visible, the charger and discharge options are present and the plugin has no Python backend. Test suppression and restoration with the same dock. Check low-battery notifications independently.
 - Test Full on 83N6. Verify initial state against KDE. Under supervision, change and restore the original mode once and verify readback. Avoid rapid repeated changes.

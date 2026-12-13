@@ -6,7 +6,7 @@ I built Legion Power for the **Lenovo Legion Go S running SteamOS**. This Decky 
 
 **Device support** · Tested on the Legion Go S (83N6) running SteamOS. Compatibility with other Legion Go models is unknown.
 
-**[Download Legion Power 0.6.3](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
+**[Download Legion Power 0.6.4](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.4)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
 
 > A weak charger can still drain the battery during play. Check the power source first. Leave the warning visible if the charge level is falling or the cause is unclear. The plugin cannot change USB-C power delivery.
 
@@ -25,11 +25,11 @@ Choose **Filter** if you only want fewer interruptions. Both packages have the s
 
 ### Compatibility
 
-A Full 0.6.2 build was checked on a Legion Go S 83N6 with SteamOS 3.9.8 and Decky Loader 3.3.1. The display and profile returned to their original state. Automatic sleep after a real Steam queue still needs confirmation. The screenshot shows Full 0.6.3. Steam Deck compatibility is unverified. A Steam update may change how the dialog or power status works.
+A Full 0.6.2 build was checked on a Legion Go S 83N6 with SteamOS 3.9.8 and Decky Loader 3.3.1. The display and profile returned to their original state. Automatic sleep after a real Steam queue still needs confirmation. The screenshot shows Full 0.6.4. Steam Deck compatibility is unverified. A Steam update may change how the dialog or power status works.
 
 ## Installation
 
-1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3). GitHub’s automatic source ZIP cannot be installed directly.
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.4). GitHub’s automatic source ZIP cannot be installed directly.
 2. Copy one versioned ZIP to the handheld. Check its hash against the trusted SHA256SUMS file. When changing editions, uninstall the previous edition first to avoid leaving a backend behind.
 3. Enable developer mode in Decky settings. Open **Developer → Install from ZIP**, select the file and review the prompt.
 4. Open **… → Decky → Legion Power**. The UI follows Steam’s language, with English as the fallback.
@@ -37,8 +37,10 @@ A Full 0.6.2 build was checked on a Legion Go S 83N6 with SteamOS 3.9.8 and Deck
 ## Alerts and profiles
 
 - **Slow Charger alert** lets you choose **Steam dialog**, **Quiet banner** or **Hide alert**. The banner appears at most once per connection. Silent mode from 0.6.2 becomes **Hide alert**. An already connected charger does not trigger a banner when Decky loads.
-- **Battery drain alert** independently warns once per connection when the battery loses at least two percentage points over five minutes with a sustained decline. When enabled, the panel shows changes in battery level. Steam’s low battery alerts stay available.
-- **Profile change alerts** in Full shows a banner when the Lenovo profile changes, including via Legion R + Y. The current profile appears below the switch.
+- **Battery drain alert** is optional. While plugged in, a sustained drop of at least two percentage points in five minutes triggers one alert at most per connection. With this switch off, Legion Power sends no drain alerts. Steam’s low battery alerts work either way.
+- **Profile change alerts** in Full show the new performance profile for four seconds when it changes. Turn this off to hide the banner. You can always check the current profile below the switch.
+
+With the drain alert on, the panel shows changes after five uninterrupted minutes on external power. “Last 5 minutes: 79% → 81%” means the battery gained two points. A rise triggers no alert. Unplugging or a gap in readings restarts the comparison.
 
 ## Display-off downloads in Full
 

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.6.4 — 2026-12-13
+
+- The panel explains what happens with alerts on and off in all 11 locales. Full also clarifies the charging limit and how long the profile banner stays on screen.
+- Battery comparisons and drain alerts now identify the last five minutes. The panel waits for a complete window of readings before showing a change.
+- A drop detected while the drain alert is off no longer uses up the one alert available for that connection.
+- Existing preferences, history, device controls and permissions stay the same.
+
 ## 0.6.3 — 2026-12-13
 
 - Both editions explain each setting in all 11 locales. The Slow Charger menu now distinguishes hiding the alert from selecting the Quiet performance profile.

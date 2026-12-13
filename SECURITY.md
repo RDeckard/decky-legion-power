@@ -1,6 +1,6 @@
 # Permissions and security review
 
-This document describes permissions in 0.6.3. The 0.6.3 interface changes keep the 0.6.2 backend and permissions. The initial local review covered 0.3.0 and 0.4.0. Checks include automated tests and a Full 0.6.2 build on the 83N6. Automatic sleep after a real Steam queue still needs confirmation.
+This document describes permissions in 0.6.4. The 0.6.4 interface changes keep the 0.6.2 backend and permissions. The initial local review covered 0.3.0 and 0.4.0. Checks include automated tests and a Full 0.6.2 build on the 83N6. Automatic sleep after a real Steam queue still needs confirmation.
 
 ## Choose the smallest permission set
 

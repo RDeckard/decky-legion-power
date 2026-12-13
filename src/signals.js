@@ -3,7 +3,7 @@
 export function monitor() {
   let plugged, banner=false, drain=false, last, samples=[];
   const median=(s)=>s.map(x=>x.level).sort((a,b)=>a-b)[1];
-  function update(ac,level,time,mono) {
+  function update(ac,level,time,mono,watchDrain=true) {
     const out={banner:false,drain:false,range:/** @type {number[]|null} */ (null)};
     const gap=last && (time<last.time || time-last.time>25000 ||
       mono<last.mono || Math.abs(time-last.time-(mono-last.mono))>2000);
@@ -21,9 +21,10 @@ export function monitor() {
     if(!samples.length || time-samples[samples.length-1].time>=10000)
       samples.push({time,level:level*100});
     // A sliding 5 minute baseline with medians at both ends and the middle.
-    while(samples.length>1 && time-samples[1].time>=300000) samples.shift();
-    const start=samples[0], end=samples[samples.length-1];
-    out.range=[Math.round(start.level),Math.round(end.level)];
+    // Advance the window only with a new sample. Never label partial data.
+    const end=samples[samples.length-1];
+    while(samples.length>1 && end.time-samples[1].time>=300000) samples.shift();
+    const start=samples[0];
     if(end.time-start.time<300000 || samples.length<15) return out;
     const i=Math.floor(samples.length/2);
     // Keep smooth endpoints so an even 2-point loss in exactly 5 min qualifies.
@@ -35,7 +36,7 @@ export function monitor() {
     const a=robust(start,samples.slice(0,3)), m=median(samples.slice(i-1,i+2));
     const b=robust(end,samples.slice(-3));
     out.range=[Math.round(a),Math.round(b)];
-    if(!drain && a-b>=2-1e-5 && a-m>=0.4 && m-b>=0.4 && end.level<=b+0.2) {
+    if(watchDrain && !drain && a-b>=2-1e-5 && a-m>=0.4 && m-b>=0.4 && end.level<=b+0.2) {
       drain=true;
       out.drain=true;
     }

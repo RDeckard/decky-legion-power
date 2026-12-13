@@ -6,7 +6,7 @@ J’ai créé Legion Power pour le **Lenovo Legion Go S sous SteamOS**. Ce plugi
 
 **Compatibilité** · Plugin testé sur le Legion Go S (83N6) sous SteamOS. La compatibilité avec les autres modèles de Legion Go reste à vérifier.
 
-**[Télécharger Legion Power 0.6.3](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3)** · Choisis Filter ou Full. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
+**[Télécharger Legion Power 0.6.4](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.4)** · Choisis Filter ou Full. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
 
 > Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
 
@@ -19,11 +19,11 @@ J’ai créé Legion Power pour le **Lenovo Legion Go S sous SteamOS**. Ce plugi
 - **Filter** est recommandé si tu veux choisir entre fenêtre, bandeau et silence, suivre les alertes et être prévenu d’une décharge sur secteur. Le plugin fonctionne sans module Python ni droits root.
 - **Full** ajoute la limite de charge à 80 %, les notifications de profil et les téléchargements écran éteint sur le **LENOVO 83N6**. Son module Python fonctionne avec les droits root pendant toute la durée de son chargement. Les commandes d’écran et de profil s’exécutent avec les droits de l’utilisateur.
 
-Une version de Full 0.6.2 a été vérifiée sur le Legion Go S 83N6 sous SteamOS 3.9.8 avec Decky Loader 3.3.1. Le retour de l’écran et du profil initial a été confirmé. La veille automatique après une file Steam réelle reste à vérifier. La capture montre Full 0.6.3. La compatibilité avec le Steam Deck reste à tester. Une mise à jour de Steam peut modifier le fonctionnement de l’alerte ou du suivi de l’alimentation.
+Une version de Full 0.6.2 a été vérifiée sur le Legion Go S 83N6 sous SteamOS 3.9.8 avec Decky Loader 3.3.1. Le retour de l’écran et du profil initial a été confirmé. La veille automatique après une file Steam réelle reste à vérifier. La capture montre Full 0.6.4. La compatibilité avec le Steam Deck reste à tester. Une mise à jour de Steam peut modifier le fonctionnement de l’alerte ou du suivi de l’alimentation.
 
 ## Installer et tester
 
-1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge une des deux éditions](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3). Le ZIP du code source de GitHub ne convient pas.
+1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge une des deux éditions](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.4). Le ZIP du code source de GitHub ne convient pas.
 2. Vérifie la somme SHA-256 et copie le ZIP choisi sur la console. Les deux éditions partagent le même nom. Désinstalle l’ancienne avant de changer d’édition.
 3. Active le mode développeur de Decky. Dans **Paramètres → Développeur → Installer depuis un ZIP**, sélectionne l’archive et lis la demande de confirmation.
 4. Ouvre **… → Decky → Legion Power**. Le panneau suit la langue de Steam et utilise l’anglais par défaut.
@@ -35,8 +35,10 @@ Lorsque le filtre est actif, ouvre **Suivi des alertes…**. Les trois barres in
 ## Alertes et profils
 
 - **Alerte « Chargeur lent »** propose **Fenêtre Steam**, **Bandeau discret** ou **Masquer l’alerte**. Le bandeau apparaît au maximum une fois par branchement. Le choix « Silencieux » de la 0.6.2 devient « Masquer l’alerte ». Aucun bandeau rétroactif au chargement du plugin.
-- **Alerte de décharge** permet de recevoir une alerte indépendante par branchement après une baisse durable de deux points en cinq minutes. Quand l’option est active, le panneau indique les variations du niveau de batterie. Les alertes de batterie faible de Steam restent actives.
-- **Bandeau de profil** dans Full affiche un bandeau lors des changements de profil Lenovo, y compris via le bouton Legion droit + Y. Le profil actif apparaît sous l’interrupteur.
+- **Alerte de décharge** te prévient si la batterie perd au moins deux points en cinq minutes de baisse continue sur secteur. Tu reçois au maximum une alerte par branchement. Si tu désactives cette option, Legion Power ne te prévient plus en cas de décharge. Les alertes de batterie faible de Steam restent actives.
+- **Bandeau de profil** dans Full affiche le nom du nouveau profil de performance pendant quatre secondes. Si tu désactives le bandeau, tu peux toujours lire le profil actuel sous l’interrupteur.
+
+Quand l’alerte de décharge est active, le panneau indique les variations après cinq minutes de mesures continues sur secteur. « 5 dernières minutes : 79 % → 81 % » signifie que la batterie a gagné deux points. Une hausse ne déclenche aucune alerte. Si tu débranches la console ou que les mesures s’interrompent, le suivi reprend à zéro.
 
 ## Téléchargements écran éteint dans Full
 

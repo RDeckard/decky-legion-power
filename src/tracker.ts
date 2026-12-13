@@ -9,6 +9,11 @@ const pref="legion-power.mute.v1", key="legion-power.observation.v2";
 const alert="legion-power.alert.v1", discharge="legion-power.drain.v1", badge="legion-power.profile.v1";
 type Mode="steam"|"banner"|"silent";
 type T=typeof en;
+
+function formatTrend(t:T,[from,to]:number[]) {
+  return t.trend.replace("{from}",String(from)).replace("{to}",String(to));
+}
+
 export function track(readProfile:(()=>Promise<string|null>)|null) {
   const steam=window as any;
   let hook:ReturnType<typeof suppress>=null, store:any, disposed=false;
@@ -67,10 +72,10 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
   }
   function sense() {
     const s=steam.SystemPowerStore;
-    const event=power.update(s?.m_bHasBattery?s.m_eACState:0,s?.m_flBatteryLevel,Date.now(),performance.now());
+    const event=power.update(s?.m_bHasBattery?s.m_eACState:0,s?.m_flBatteryLevel,Date.now(),performance.now(),drain);
     range=event.range;
     if(event.banner && mode==="banner" && valid()) say(lang.slowNotice);
-    if(event.drain && drain && range) say(lang.drain+" · "+range.join("% → ")+"%");
+    if(event.drain && drain && range) say(lang.drain+" · "+formatTrend(lang,range));
   }
   function count() {
     sense();
@@ -143,7 +148,7 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
     drain:()=>drain, profileToast:()=>profileToast,
     setDrain(on:boolean){if(typeof on==="boolean"){drain=on;save();sense();notify()}},
     setProfile(on:boolean){if(typeof on==="boolean"){profileToast=on;save();void pollProfile();notify()}},
-    trend:()=>drain && range && range[0]!==range[1] ? range.join("% → ")+"%" : "",
+    trend:(t:T)=>drain && range && range[0]!==range[1] ? formatTrend(t,range) : "",
     hasHistory,
     history(t:T){
       return state && hasHistory() ? describe(state,Date.now(),t) : null;

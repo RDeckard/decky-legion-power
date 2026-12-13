@@ -241,6 +241,10 @@ test('Steam names, browser locales and all translated placeholders',async()=>{
      assert.ok(t[key].trim().length>0);
      assert.deepEqual(params(t[key]),params(en[key]),name+' '+key);
    }
+   assert.notEqual(t.drainInfo,t.drainOff);
+   assert.notEqual(t.profileHint,t.profileOff);
+   assert.doesNotMatch(t.profileHint,/Legion R/);
+   assert.deepEqual(params(t.trend),["{from}","{to}"]);
    for(const total of [0,1,7]){
      const text=describe({...fresh('v',0,total),plugs:3,ms:7200000},day,t);
      assert.doesNotMatch(text.count+text.suggestion,/[{}]|undefined/);
@@ -524,4 +528,77 @@ test("an idle handoff without success times out safely, even with no duration li
  for(let i=0;i<24;i++)assert.equal(check(pending),"run");
  assert.equal(check(pending),"stop");
  assert.notEqual(readyForScreen({...snap(),items:[null]},"sleep"),"readyScreen");
+});
+
+test("the five-minute comparison waits for complete data and survives ticks between samples",()=>{
+ const m=monitor();
+ const at=(s,v,ac=2)=>m.update(ac,v,s*1000,s*1000);
+ for(let i=0;i<30;i++)assert.equal(at(i*10,i<10?.79:.81).range,null);
+ assert.deepEqual(at(300,.81).range,[79,81]);
+ assert.deepEqual(at(309,.81).range,[79,81]);
+ // Nonuniform sample intervals must not make a mature window flicker.
+ assert.deepEqual(at(312,.81).range,[79,81]);
+ assert.deepEqual(at(320,.81).range,[79,81]);
+ assert.equal(at(350,.80).range,null);
+ for(let i=1;i<=30;i++)at(350+i*10,.80);
+ assert.equal(at(651,.80,1).range,null);
+ assert.equal(at(652,.80).range,null);
+});
+test("disabled detection cannot use up the one alert available for this connection",()=>{
+ const m=monitor();
+ const step=(i,on)=>m.update(2,.8-i*.001,i*10000,i*10000,on).drain;
+ for(let i=0;i<=30;i++)assert.equal(step(i,false),false);
+ assert.equal(step(31,true),true);
+ assert.equal(step(32,false),false);
+ assert.equal(step(33,true),false);
+});
+test("French panel distinguishes toggle states, an observed rise, and a sustained drain",async t=>{
+ let now=1000000,tick,limit=false;
+ const notices=[];
+ t.mock.method(Date,"now",()=>now);
+ t.mock.method(performance,"now",()=>now);
+ const store={m_bHasBattery:true,m_eACState:2,m_flBatteryLevel:.79};
+ window.SystemPowerStore=store;
+ window.setInterval=f=>{tick=f;return 0};
+ window.navigator={language:"fr"};
+ window.SteamClient.Settings={GetCurrentLanguage:async()=>"french"};
+ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
+   _version:2,useQuickAccessVisible:()=>true,toaster:{toast:msg=>notices.push(msg.body)},
+   callable:name=>async()=>name==="power_profile"?"balanced":null
+ });
+ for(const key of ["mute","drain","profile"])localStorage.setItem("legion-power."+key+".v1","off");
+ SP_REACT.useState=x=>[x?.status==="checking"?{status:"ok",enabled:limit}:x,()=>{}];
+ SP_REACT.useEffect=()=>{};
+ const plugin=(await import("./dist/index.js?trends")).default();
+ t.after(()=>plugin.onDismount());
+ await new Promise(r=>setImmediate(r));
+ const rows=()=>plugin.content.type().props.children.filter(Boolean).map(r=>r.props.children.props);
+ const [,drain,battery,profile]=rows();
+ assert.equal(drain.checked,false);
+ assert.match(words(drain.description),/^Aucune alerte/);
+ assert.equal(profile.checked,false);
+ assert.match(words(profile.description),/^Aucun bandeau/);
+ assert.match(battery.description,/100\s%/);
+ limit=true;
+ drain.onChange(true);
+ profile.onChange(true);
+ await new Promise(r=>setImmediate(r));
+ assert.equal(rows()[1].checked,true);
+ assert.match(words(rows()[1].description),/2\spoints en 5\smin.*Une seule par branchement/);
+ assert.match(rows()[2].description,/80\s%/);
+ assert.equal(rows()[3].checked,true);
+ assert.match(words(rows()[3].description),/4\ss\..*Profil actuel.*Équilibré/);
+ const sample=level=>{now+=10000;store.m_flBatteryLevel=level;tick()};
+ for(let i=1;i<30;i++)sample(.79+i*.02/30);
+ assert.equal(words(rows()[1].description),fr.drainInfo);
+ sample(.81);
+ assert.match(words(rows()[1].description),/5 dernières minutes\s: 79\s%\s→\s81\s%/);
+ assert.deepEqual(notices,[]);
+ for(let i=1;i<=35;i++)sample(.81-i*.001);
+ assert.equal(notices.length,1);
+ assert.match(notices[0],/^Alerte de décharge.*5 dernières minutes\s: \d+\s%\s→\s\d+\s%/);
+ drain.onChange(false);
+ profile.onChange(false);
+ assert.equal(words(rows()[1].description),fr.drainOff);
+ assert.match(words(rows()[3].description),/^Aucun bandeau.*Profil actuel.*Équilibré/);
 });

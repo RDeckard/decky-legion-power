@@ -85,7 +85,7 @@ export default definePlugin(() => {
     const detail=charge.status==="ok" ? (error?t[error]:charge.enabled?t.on:t.off) : t[charge.status];
     const otherModel=charge.status==="model";
     const history=tracker.hasHistory();
-    const trend=tracker.trend();
+    const trend=tracker.trend(t);
     return <PanelSection title={!WITH_CHARGE || otherModel ? t.alerts : "Legion Go S"}>
       <PanelSectionRow><DropdownItem label={t.slow} disabled={!tracker.available()} layout="below"
         bottomSeparator={history?"none":"standard"} description={tracker.text(t)} selectedOption={tracker.mode()}
@@ -96,7 +96,7 @@ export default definePlugin(() => {
       </ButtonItem></PanelSectionRow>}
       <PanelSectionRow><ToggleField label={t.drain} description={<span>
         {tracker.drain()?t.drainInfo:t.drainOff}
-        {trend && <span style={{display:"block"}}>{trend}</span>}
+        {trend && <span style={{display:"block",marginTop:4,fontVariantNumeric:"tabular-nums"}}>{trend}</span>}
       </span>}
         checked={tracker.drain()} onChange={tracker.setDrain}/></PanelSectionRow>
       {WITH_CHARGE && <PanelSectionRow><ToggleField label={t.limit}
@@ -104,7 +104,7 @@ export default definePlugin(() => {
         disabled={disabled} checked={charge.enabled===true} onChange={change}/></PanelSectionRow>}
       {WITH_CHARGE && !otherModel && <PanelSectionRow><ToggleField label={t.profileToast}
         description={<span>{tracker.profileToast()?t.profileHint:t.profileOff}
-          <span style={{display:"block"}}>{t.current.replace("{profile}",tracker.profileName(t))}</span>
+          <span style={{display:"block",marginTop:4}}>{t.current.replace("{profile}",tracker.profileName(t))}</span>
         </span>} checked={tracker.profileToast()}
         onChange={tracker.setProfile}/></PanelSectionRow>}
       {screens && !otherModel && <PanelSectionRow><ButtonItem layout="below" label={t.downloads}
