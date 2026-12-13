@@ -1,0 +1,20 @@
+export default {
+  mute: "Masquer « Chargeur lent »",
+  limit: "Limiter la charge à 80 %",
+  checking: "Vérification…",
+  on: "Mode conservation actif.",
+  off: "Charge autorisée jusqu’à 100 %.",
+  rejected: "Le firmware a refusé la modification.",
+  failed: "Modification impossible. Vérifie le réglage dans KDE.",
+  model: "Le réglage de charge nécessite un Lenovo Legion Go S 83N6.",
+  readonly: "Le réglage Lenovo est en lecture seule.",
+  missing: "Réglage de charge Lenovo indisponible.",
+  paused: "Filtre désactivé. Masquer l’alerte n’empêche pas la batterie de se décharger.",
+  incompatible: "Alerte Steam indisponible ou déjà modifiée. Suivi suspendu.",
+  unavailable: "Suivi indisponible. Aucune recommandation.",
+  waiting: "En attente des données de Steam…",
+  ready: "Aucune alerte depuis au moins 14 jours, 15 branchements et 20 h sur secteur. Tu peux essayer de désactiver le filtre.",
+  single: "1 fenêtre masquée sur cette version.",
+  multiple: "{n} fenêtres masquées sur cette version.",
+  progress: "Sans alerte · {days}/14 j · {plugs}/15 branchements · {hours}/20 h sur secteur"
+};

@@ -1,0 +1,35 @@
+# Legion Power
+
+[English](README.md) · [Permissions](SECURITY.md) · [Compilation et tests](docs/BUILD.md)
+
+Legion Power permet de masquer la fenêtre **Chargeur lent** qui interrompt parfois les jeux sur le Lenovo Legion Go S. Il compte les ouvertures bloquées et indique quand il peut être utile de réessayer sans filtre.
+
+**La 0.4.0 est disponible sous forme de code source à compiler.** Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
+
+> Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
+
+## Choisir une édition
+
+- **Filter** est le choix recommandé pour masquer les interruptions. Le filtre et les compteurs fonctionnent sans module Python ni demande de droits root par le plugin.
+- **Full** ajoute le bouton de conservation à 80 % sur le **LENOVO 83N6**. Son module Python fonctionne avec les droits root pendant toute la durée de son chargement. Il lit le mode existant et demande un changement uniquement lorsque tu actionnes le bouton.
+
+La version précédente a été chargée sur le Legion Go S 83N6 sous SteamOS 3.9.8 et Decky 3.3.1. Les deux éditions 0.4.0 ont passé les tests automatisés. Une version locale Full 0.4.0 a été chargée sur cette console, filtre actif et plafond détecté. Les deux archives reconstruites restent à tester en conditions réelles. Les autres variantes et le Steam Deck ne sont pas validés.
+
+## Installer et tester
+
+1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou utilise une archive de version vérifiée lorsqu’elle sera disponible. Le ZIP du code source de GitHub ne convient pas.
+2. Vérifie la somme SHA-256 et copie le ZIP choisi sur la console. Les deux éditions partagent le même nom. Désinstalle l’ancienne avant de changer d’édition.
+3. Active le mode développeur de Decky. Dans **Paramètres → Développeur → Installer depuis un ZIP**, sélectionne l’archive et lis la demande de confirmation.
+4. Ouvre **… → Decky → Legion Power**. Le panneau suit la langue de Steam et utilise l’anglais par défaut.
+
+Le filtre est désactivé lors d’une première installation. Il reprend le choix existant lors d’une mise à jour. Il masque aussi l’ouverture manuelle du même dialogue depuis les détails de batterie. Les alertes de batterie faible restent indépendantes.
+
+Le compteur des fenêtres masquées repart à zéro au changement de version de Steam ou de SteamOS. Chaque interception relance les trois critères. Après **14 jours, 15 branchements observés et 20 heures sur secteur** sans alerte, le plugin propose de tester sans filtre. Il ne le désactive jamais de lui-même. Les branchements très brefs peuvent échapper au suivi.
+
+## Retirer le plugin
+
+Le mode de conservation Lenovo reste en place. Ajuste-le si besoin avant de retirer Full depuis les paramètres de Decky. Redémarre Steam si le panneau reste affiché. Les compteurs locaux peuvent subsister. Pour signaler un problème, précise l’édition, le modèle, les versions de SteamOS, Steam et Decky et les étapes pour reproduire le problème. Évite les numéros de série et les journaux privés.
+
+## Licence
+
+Le code original de Legion Power est sous [licence MIT](LICENSE). Les deux éditions incluent Decky API sous [LGPL-2.1](licenses/LGPL-2.1.txt), les [mentions correspondantes](THIRD_PARTY.md) et les sources permettant de modifier la bibliothèque puis de reconstruire le plugin.

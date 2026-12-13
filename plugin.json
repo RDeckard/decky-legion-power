@@ -1,0 +1,12 @@
+{
+  "name": "Legion Power",
+  "author": "RDeckard",
+  "flags": [],
+  "api_version": 2,
+  "publish": {
+    "tags": [
+      "battery"
+    ],
+    "description": "Slow charger dialog filter and local tracking for Legion Go S."
+  }
+}

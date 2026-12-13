@@ -1,0 +1,20 @@
+export default {
+  mute: "Hide “Slow Charger”",
+  limit: "Limit charging to 80%",
+  checking: "Checking…",
+  on: "Conservation mode is on.",
+  off: "Charging up to 100% is allowed.",
+  rejected: "The firmware did not apply the change.",
+  failed: "Could not change the limit. Check the setting in KDE.",
+  model: "Charge control requires a Lenovo Legion Go S 83N6.",
+  readonly: "The Lenovo charge setting is read-only.",
+  missing: "Lenovo charge control unavailable.",
+  paused: "Off. Hiding this alert will not prevent battery drain.",
+  incompatible: "Steam alert unavailable or already modified. Tracking paused.",
+  unavailable: "Tracking unavailable. No recommendation.",
+  waiting: "Waiting for Steam power data…",
+  ready: "No warning for at least 14 days, 15 connections and 20 h on AC. Try turning the filter off.",
+  single: "1 dialog hidden on this build.",
+  multiple: "{n} dialogs hidden on this build.",
+  progress: "Without warnings · {days}/14 days · {plugs}/15 connections · {hours}/20 h on AC"
+};
