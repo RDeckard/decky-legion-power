@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.1 — 2026-12-13
+
+- A double press sends only one charge request. The panel waits for pending changes and retries temporary read errors without repeating a write. The session is checked just before each change.
+- The panel and notifications share one language selection. Profile checks use one timer and stop on unsupported devices. Alert tracking recovers if Steam’s version information was unavailable at launch.
+- A download queue with ambiguous job states cannot trigger sleep. The display worker checks for a manual wake, a profile change or a disconnected dock again at the end. Failed restoration triggers a warning.
+- The package still runs as the regular user and retains existing preferences and history.
+
 ## 1.0.0 — 2026-12-13
 
 - First stable release of the 1.x series. Starting here, stable releases keep their status when a newer version ships. The 0.x packages remain available as pre-releases.

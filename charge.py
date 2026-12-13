@@ -17,12 +17,15 @@ def run(*arguments):
                           capture_output=True, text=True, env={"PATH": "/usr/bin", "LC_ALL": "C"}).stdout.strip()
 
 
-def check_session():
+def check_device():
     if os.getuid() != 1000 or os.geteuid() != 1000:
         raise PermissionError("Expected the handheld user")
     if (Path("/sys/class/dmi/id/sys_vendor").read_text().strip() != "LENOVO" or
             Path("/sys/class/dmi/id/product_name").read_text().strip() != "83N6"):
         raise PermissionError("Unsupported model")
+
+
+def check_session():
     session = run("/usr/bin/loginctl", "show-user", "1000", "-p", "Display", "--value")
     if not session.isascii() or not session.isdecimal():
         raise PermissionError("No local session")
@@ -38,7 +41,7 @@ def check_session():
 def request(action):
     if action not in ("check", "on", "off"):
         raise ValueError("Invalid request")
-    check_session()
+    check_device()
     # Accept only the known firmware-controlled battery, never a numeric threshold.
     props = run(*BUS, "get-property", *TARGET, "NativePath", "ChargeThresholdSupported",
                 "ChargeThresholdSettingsSupported")
@@ -47,6 +50,7 @@ def request(action):
     # A transitional Fast + Long Life state can stall or fail this kernel read.
     # A panel refresh needs only UPower availability, never a charge mode change.
     if action == "check":
+        check_session()
         return
     # Refuse changes if the driver reports Fast, contradictory data or an error.
     modes = TYPES.read_text().split()
@@ -57,6 +61,8 @@ def request(action):
         raise PermissionError("Inconsistent firmware state")
     if (action == "on") == (current == "1"):
         return
+    # Reaching the firmware can take seconds. Authorize immediately before the change.
+    check_session()
     run(*BUS, "call", *TARGET, "EnableChargeThreshold", "b", "true" if action == "on" else "false")
 
 

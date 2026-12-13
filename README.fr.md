@@ -6,7 +6,7 @@ J’ai créé Legion Power pour le **Lenovo Legion Go S sous SteamOS**. Ce plugi
 
 **Compatibilité** · Plugin testé sur le Legion Go S (83N6) sous SteamOS. La compatibilité avec les autres modèles de Legion Go reste à vérifier.
 
-**[Télécharger Legion Power 1.0.0](https://github.com/RDeckard/decky-legion-power/releases/tag/v1.0.0)** · Un seul ZIP. Le plugin fonctionne sans droits root. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
+**[Télécharger Legion Power 1.0.1](https://github.com/RDeckard/decky-legion-power/releases/tag/v1.0.1)** · Un seul ZIP. Le plugin fonctionne sans droits root. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
 
 > Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
 
@@ -18,16 +18,16 @@ J’ai créé Legion Power pour le **Lenovo Legion Go S sous SteamOS**. Ce plugi
 
 **La 1.0.0 est la première version stable de la série 1.x.** Les versions 0.x restent disponibles en préversion. À partir de la 1.0.0, les versions stables conserveront leur statut à chaque nouvelle publication.
 
-**LegionPower-1.0.0.zip** remplace les anciennes éditions Filter et Full. Il réunit le filtre, l’alerte de décharge, la limite à 80 %, le bandeau de profil et les téléchargements écran éteint. Son module Python fonctionne avec le compte utilisateur de la console.
+**LegionPower-1.0.1.zip** remplace les anciennes éditions Filter et Full. Il réunit le filtre, l’alerte de décharge, la limite à 80 %, le bandeau de profil et les téléchargements écran éteint. Son module Python fonctionne avec le compte utilisateur de la console.
 
-Sur le **LENOVO 83N6**, Legion Power demande le changement de limite à UPower, le service de batterie déjà installé, puis vérifie la réponse du pilote Lenovo. L’interrupteur reste désactivé si l’autorisation manque ou si la fonction est indisponible. Le plugin refuse les changements pendant la charge rapide. Aucun mot de passe à saisir.
+Sur le **LENOVO 83N6**, Legion Power demande le changement de limite à UPower, le service de batterie déjà installé, puis vérifie la réponse du pilote Lenovo. L’interrupteur reste désactivé si l’autorisation manque ou si la fonction est indisponible. Le plugin refuse les changements pendant la charge rapide. Aucun mot de passe à saisir. Si le pilote tarde à confirmer une modification, rouvre le panneau pour vérifier le réglage.
 
 Nous avons testé l’interrupteur et confirmé le maintien de la protection après redémarrage sur le Legion Go S 83N6 sous SteamOS 3.9.8 avec Decky Loader 3.3.1. La veille automatique après une file Steam réelle reste à vérifier. La capture montre le même panneau en 0.6.4.
 
 ## Installer et tester
 
-1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge le ZIP du plugin](https://github.com/RDeckard/decky-legion-power/releases/tag/v1.0.0). Le ZIP du code source de GitHub ne convient pas.
-2. Vérifie la somme SHA-256 et copie **LegionPower-1.0.0.zip** sur la console. Termine toute session de téléchargement écran éteint avant la mise à jour.
+1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge le ZIP du plugin](https://github.com/RDeckard/decky-legion-power/releases/tag/v1.0.1). Le ZIP du code source de GitHub ne convient pas.
+2. Vérifie la somme SHA-256 et copie **LegionPower-1.0.1.zip** sur la console. Termine toute session de téléchargement écran éteint avant la mise à jour.
 3. Active le mode développeur de Decky. Dans **Paramètres → Développeur → Installer depuis un ZIP**, sélectionne l’archive et lis la demande de confirmation.
 4. Ouvre **… → Decky → Legion Power**. Le panneau suit la langue de Steam et utilise l’anglais par défaut.
 
@@ -50,6 +50,8 @@ Branche la console sur secteur, ferme le jeu, lance un téléchargement Steam lo
 **Durée écran éteint** propose **Jusqu’à la fin** par défaut. Tu peux aussi choisir 30 minutes, 1 h, 2 h ou 4 h. À l’expiration du délai, l’écran se rallume même si le téléchargement continue.
 
 **Après le dernier téléchargement** propose **Mettre en veille** par défaut. Quand Steam confirme la réussite de toute la file locale suivie, le plugin attend 60 secondes sans nouveau travail, rend le contrôle de l’écran et demande la veille à Steam. Choisis **Rallumer l’écran** pour rester éveillé. Une pause, une annulation, une perte de connexion, un débranchement, le lancement d’un jeu ou un résultat incertain arrêtent la session sans demander la veille. Les transferts programmés pour plus tard sont exclus. Tes réglages de veille habituels restent applicables.
+
+Si le rétablissement de l’écran ou du profil échoue, le plugin te prévient et annule sa demande de veille.
 
 L’option **Profil silencieux temporaire** est activée par défaut à chaque ouverture du menu. Une fois l’écran éteint, le plugin passe temporairement du mode Équilibré ou Performance au mode Silencieux de Lenovo. Il laisse les modes Silencieux et Personnalisé intacts. Le profil de départ est rétabli avant la veille ou à la fin de la session. Si tu changes de profil entre-temps, ton choix reste prioritaire. Désactive cette option avant de démarrer pour garder le profil en cours. Le firmware gère le ventilateur. Les essais sur le dock n’ont montré aucune économie d’énergie durable par rapport au profil Équilibré.
 

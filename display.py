@@ -103,6 +103,18 @@ def interrupted(*_):
     raise InterruptedError()
 
 
+def restore_display(directory, command):
+    for _ in range(3):
+        try:
+            invoke(command, "0")
+            time.sleep(0.2)
+            if (directory / "dpms").read_text().strip() == "On":
+                return True
+        except (OSError, subprocess.SubprocessError):
+            time.sleep(0.3)
+    return False
+
+
 def session(seconds, eco=False):
     if os.getuid() != 1000 or os.geteuid() != 1000 or not plugged():
         return
@@ -115,6 +127,17 @@ def session(seconds, eco=False):
     saver = EnergySaver()
     finish = False
     heartbeat = clock()
+
+    def connected():
+        return (directory / "status").read_text().strip() == "connected"
+
+    def live():
+        now = clock()
+        return now < end and now - heartbeat < 12 and plugged() and connected()
+
+    def still_blank():
+        return live() and saver.current() and (directory / "dpms").read_text().strip() == "Off"
+
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, interrupted)
     try:
@@ -130,17 +153,15 @@ def session(seconds, eco=False):
                 return
             saver.start()
         print("active", flush=True)
-        while clock() < end and clock() - heartbeat < 12:
-            if not plugged() or not saver.current() or (directory / "status").read_text().strip() != "connected":
+        while still_blank():
+            if not select.select([0], [], [], 1)[0]:
+                continue
+            command_byte = os.read(0, 1)
+            if command_byte != b"+":
+                # The user or the dock may have changed state during select().
+                finish = command_byte == b"!" and still_blank()
                 break
-            if (directory / "dpms").read_text().strip() != "Off":
-                break
-            if select.select([0], [], [], 1)[0]:
-                command_byte = os.read(0, 1)
-                if command_byte != b"+":
-                    finish = (command_byte == b"!" and clock() < end and clock() - heartbeat < 12)
-                    break
-                heartbeat = clock()
+            heartbeat = clock()
     finally:
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, signal.SIG_IGN)
@@ -149,16 +170,10 @@ def session(seconds, eco=False):
         except Exception:
             # Even a failed profile restoration must not leave the display off.
             restored = False
-        for _ in range(3):
-            try:
-                invoke(command, "0")
-                time.sleep(0.2)
-                if (directory / "dpms").read_text().strip() == "On":
-                    if finish and restored and plugged() and clock() < end and clock() - heartbeat < 12:
-                        print("restored", flush=True)
-                    break
-            except (OSError, subprocess.SubprocessError):
-                time.sleep(0.3)
+        if not restore_display(directory, command) or not restored:
+            raise RuntimeError("Display or profile restoration could not be confirmed")
+        if finish and live():
+            print("restored", flush=True)
 
 
 if (__name__ == "__main__" and len(sys.argv) in (2, 3)

@@ -143,9 +143,15 @@ test('frozen store, conflicting callback, unavailable dialog',()=>{
  assert.equal(suppress(Object.freeze(new Store())),null);
  const store=new Store();
  const undo=suppress(store);
+ const original=store.OnBatteryStateChanged;
  store.OnBatteryStateChanged=()=>{};
  assert.equal(undo.valid(),false);
  undo();
+ assert.equal(suppress(store),null);
+ store.OnBatteryStateChanged=original;
+ const repaired=suppress(store);
+ assert.equal(repaired.valid(),true);
+ repaired();
  assert.equal(suppress({OnBatteryStateChanged(){}}),null);
 });
 test('built panel resolves Steam language and retains v2 history',async()=>{
@@ -274,7 +280,10 @@ test("a confirmed switch uses the driver reply, failures reload hardware state o
  const field=render();
  assert.equal(field.checked,true);
  const change=field.onChange(false);
+ const repeated=field.onChange(false);
+ assert.deepEqual(calls,["read",false]);
  assert.equal(render().disabled,true);
+ await repeated;
  await change;await finish();
  assert.equal(render().checked,false);
  assert.deepEqual(calls,["read",false]);
@@ -442,6 +451,34 @@ test("all queued apps must finish including staging, new jobs restart the 60 sec
  for(let i=0;i<24;i++)assert.equal(check(snap(0,[doneJob(4)])),"run");
  assert.equal(check(snap(0,[doneJob(4)])),"sleep");
 });
+test("ambiguous pending jobs, duplicates and invalid completion timestamps prevent sleep",()=>{
+ for(const bad of [undefined,-1,null,"0",false,NaN]) {
+   const pending={...queuedJob(2),deferred_time:bad};
+   const check=run();
+   assert.equal(readyForScreen(snap(1,[job(1),pending]),"sleep"),"noSession");
+   assert.equal(check(snap()),"run");
+   assert.equal(check(snap(0,[doneJob(1),pending])),"stop");
+   assert.equal(check(snap(0,[doneJob(1)])),"stop");
+ }
+ for(const invalid of [true,"100",Infinity,0,-1]) {
+   const check=run();
+   assert.equal(check(snap()),"run");
+   assert.equal(check(snap(0,[{...doneJob(1),completed_time:invalid}])),"stop");
+ }
+ assert.equal(readyForScreen(snap(1,[job(1),job(1)]),"sleep"),"noSession");
+ const scheduled={...queuedJob(2),deferred_time:50000};
+ assert.equal(readyForScreen(snap(1,[job(1),scheduled]),"sleep"),"readyScreen");
+});
+test("a fresh pending job gets a new handoff deadline after the idle countdown",()=>{
+ const check=run();
+ assert.equal(check(snap()),"run");
+ assert.equal(check(snap(0,[queuedJob(1)])),"run");
+ for(let i=0;i<23;i++)assert.equal(check(snap(0,[doneJob(1)])),"run");
+ for(let i=0;i<24;i++)assert.equal(check(snap(0,[queuedJob(2)])),"run");
+ assert.equal(check(snap(2)),"run");
+ for(let i=0;i<24;i++)assert.equal(check(snap(0,[doneJob(2)])),"run");
+ assert.equal(check(snap(0,[doneJob(2)])),"sleep");
+});
 test("cancellation, queue loss, errors and pauses disarm sleep",()=>{
  for(const bad of [snap(0,[]),snap(0,[job(1,{active:false,queue_index:-1})]),
       snap(0,[job(1,{paused:true})]),snap(0,[{...doneJob(1),update_error:'disk'}]),
@@ -480,7 +517,7 @@ test("elapsed duration returns to the display, never sleeps on timeout, no hidde
  assert.notEqual(readyForScreen({...snap(),canSleep:false},"sleep"),"readyScreen");
 });
 test("real unified panel defaults, cancellation, delayed sleep, backend acknowledgement and last-second changes",async t=>{
- const calls=[], timers=new Map();
+ const calls=[], timers=new Map(), restoreWarnings=[];
  let modal,seq=0,now=1000000,scenario,sleeps=0;
  t.mock.method(Date,"now",()=>now); t.mock.method(performance,"now",()=>now);
  window.setInterval=()=>0;
@@ -494,13 +531,14 @@ test("real unified panel defaults, cancellation, delayed sleep, backend acknowle
  }
  publish(snap());window.downloadsStore.LocalDownloadOverview.paused=true;
  window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
-   _version:2,useQuickAccessVisible:()=>true,callable:name=>async (arg,eco)=>{
+   _version:2,useQuickAccessVisible:()=>true,toaster:{toast:msg=>restoreWarnings.push(msg.body)},callable:name=>async (arg,eco)=>{
      if(name==="display_session"){
        assert.equal(eco,arg==="until"?scenario!=="wake":undefined);
        calls.push(arg);
      }
      if(arg==="finish" && scenario==="race")publish(snap(2));
      if(arg==="finish" && scenario==="lost")return false;
+     if(arg==="finish" && scenario==="failedRestore")throw Error("restore");
      return true;
    }
  });
@@ -534,7 +572,7 @@ test("real unified panel defaults, cancellation, delayed sleep, backend acknowle
    const [id,f]=timers.entries().next().value;
    now+=2500;timers.delete(id);f();await new Promise(r=>setImmediate(r));
  };
- for(scenario of ["pause","wake","lost","race","complete","unload"]){
+ for(scenario of ["pause","wake","lost","failedRestore","race","complete","unload"]){
    publish(snap());
    button.onClick();
    const setup=modal.type(modal.props);
@@ -574,6 +612,7 @@ test("real unified panel defaults, cancellation, delayed sleep, backend acknowle
    calls.length=0;
  }
  assert.equal(sleeps,1);
+ assert.deepEqual(restoreWarnings,[en.restoreError]);
 });
 
 test("Panel on another model exposes the alert options, explains the charge restriction, hides profile and screen",async()=>{
@@ -671,4 +710,79 @@ test("French panel distinguishes toggle states, an observed rise, and a sustaine
  profile.onChange(false);
  assert.equal(words(rows()[1].description),fr.drainOff);
  assert.match(words(rows()[3].description),/^Aucun bandeau.*Profil actuel.*Équilibré/);
+});
+
+test("an initialization failure retries without losing or double counting pending dialogs",async t=>{
+ let now=1000000,tick,tries=0;
+ t.mock.method(Date,"now",()=>now);
+ t.mock.method(performance,"now",()=>now);
+ const key="legion-power.observation.v2";
+ localStorage.setItem("legion-power.mute.v1","on");
+ localStorage.setItem("legion-power.alert.v1","silent");
+ localStorage.setItem(key,JSON.stringify(fresh("3/4/5",now,4)));
+ class Store {
+   m_bHasBattery=true; m_eACState=2;
+   ShowConnectedSlowDetails(){}
+   OnBatteryStateChanged(){this.ShowConnectedSlowDetails()}
+ }
+ const store=window.SystemPowerStore=new Store();
+ window.setInterval=f=>{tick=f;return 0};
+ window.navigator={language:"en"};
+ window.SteamClient.Settings={GetCurrentLanguage:async()=>"english"};
+ window.SteamClient.System.GetSystemInfo=async()=>{
+   if(++tries===1) throw Error("not ready");
+   return {sOSVersionId:"3",sOSBuildId:"4",nSteamVersion:5};
+ };
+ SP_REACT.useState=x=>[x,()=>{}];SP_REACT.useEffect=()=>{};
+ const p=(await import("./dist/index.js?retry")).default();
+ t.after(()=>p.onDismount());
+ await new Promise(r=>setImmediate(r));
+ const field=()=>p.content.type().props.children[0].props.children.props;
+ store.OnBatteryStateChanged();
+ field().onChange({data:"banner"});
+ assert.ok(field().description.includes(en.unavailable));
+ now+=59000;tick();assert.equal(tries,1);
+ now+=1000;tick();tick();
+ await new Promise(r=>setImmediate(r));
+ assert.equal(tries,2);
+ assert.equal(JSON.parse(localStorage.getItem(key)).total,5);
+ now+=60000;tick();
+ assert.equal(tries,2);
+ assert.equal(JSON.parse(localStorage.getItem(key)).total,5);
+});
+test("newest language wins, panel close does not refetch, unknown devices stop profile polling",async t=>{
+ let now=2000000,tick,visible=true,reads=0;
+ const languages=[],effects=[],notices=[];
+ t.mock.method(Date,"now",()=>now);
+ t.mock.method(performance,"now",()=>now);
+ window.SteamClient.Settings={GetCurrentLanguage:()=>new Promise(r=>languages.push(r))};
+ window.setInterval=f=>{tick=f;return 0};
+ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
+   _version:2,useQuickAccessVisible:()=>visible,toaster:{toast:msg=>notices.push(msg.body)},
+   callable:name=>async()=>{
+     if(name==="power_profile") {reads++;return null}
+     if(name==="charge_status")return {status:"model"};
+   }
+ });
+ SP_REACT.useState=x=>[x,()=>{}];SP_REACT.useEffect=f=>effects.push(f);
+ const p=(await import("./dist/index.js?languages")).default();
+ t.after(()=>p.onDismount());
+ function draw(){
+   effects.length=0;
+   return p.content.type().props.children[0].props.children.props;
+ }
+ draw();const cleanups=effects.map(f=>f());
+ assert.equal(languages.length,2);
+ languages[1]("french");await new Promise(r=>setImmediate(r));
+ languages[0]("english");await new Promise(r=>setImmediate(r));
+ assert.equal(draw().label,fr.slow);
+ const before=reads;
+ for(let i=0;i<60;i++){now+=1000;tick()}
+ assert.equal(reads,before);
+ window.SystemPowerStore.m_eACState=3;
+ now+=1000;tick();
+ assert.deepEqual(notices,[fr.slowNotice]);
+ cleanups.forEach(f=>f?.());
+ visible=false;draw();effects[1]();
+ assert.equal(languages.length,2);
 });

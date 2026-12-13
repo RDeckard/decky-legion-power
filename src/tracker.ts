@@ -14,12 +14,13 @@ function formatTrend(t:T,[from,to]:number[]) {
   return t.trend.replace("{from}",String(from)).replace("{to}",String(to));
 }
 
-export function track(readProfile:(()=>Promise<string|null>)|null) {
+export function track(readProfile:()=>Promise<string|null>) {
   const steam=window as any;
   let hook:ReturnType<typeof suppress>=null, store:any, disposed=false;
   let state:ReturnType<typeof fresh>|undefined, prev:any, lastWrite=0;
   let mode:Mode="steam", failed=false, pending=0, drain=false, profileToast=false;
-  let lang=messages(window.navigator?.language);
+  let lang=messages(window.navigator?.language), languageRequest=0;
+  let panelOpen=false, deviceSupported=true, initializing=false, retryAt=0;
   let profile:string|null|undefined, reading=false, lastProfile=0;
   let range:number[]|null=null, next=0;
   const power=monitor(), changed=observeProfile();
@@ -36,19 +37,24 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
     return profile ? t[profile as "low-power"|"balanced"|"performance"|"custom"] : t.noProfile;
   }
   async function pollProfile() {
-    if(!readProfile || disposed || reading) return;
+    if(!deviceSupported || disposed || reading) return;
     reading=true; lastProfile=Date.now();
     try {
       const current=await readProfile().catch(()=>null);
-      if(disposed) return;
+      if(disposed || !deviceSupported) return;
       const previous=profile;
       profile=current && profiles.includes(current)?current:null;
       if(changed(profile) && profileToast) say(lang.profile+" · "+profileName(lang));
       if(profile!==previous) notify();
     } finally {reading=false}
   }
-  function refreshLanguage(){
-    return resolveMessages(steam.SteamClient,window.navigator?.language).then(t=>lang=t);
+  async function refreshLanguage(){
+    const request=++languageRequest;
+    const current=await resolveMessages(steam.SteamClient,window.navigator?.language);
+    if(!disposed && request===languageRequest && current!==lang) {
+      lang=current;
+      notify();
+    }
   }
   void refreshLanguage();
   // Fresh installs leave Steam alone. Upgrades keep silent filtering and history.
@@ -99,7 +105,8 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
   function tick() {
     if(disposed) return;
     const now=Date.now();
-    if(profileToast && (now<lastProfile || now-lastProfile>=2000)) void pollProfile();
+    if(!state && mode!=="steam" && now>=retryAt) void init();
+    if((profileToast || panelOpen) && (now<lastProfile || now-lastProfile>=2000)) void pollProfile();
     if(mode!=="steam" || drain || listeners.size) sense();
     if(now<next && next-now<=10000) return;
     next=now+10000;
@@ -123,21 +130,36 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
   }
   apply();
   async function init() {
+    if(initializing || state || disposed) return;
+    initializing=true;
     try {
       const id=version(await steam.SteamClient.System.GetSystemInfo());
       if(disposed) return;
       let saved;
       try {saved=JSON.parse(localStorage.getItem(key) || "null")} catch {}
-      const restored=restore(saved,id,Date.now());state=restored;
-      if(pending || mode==="steam" || (store && !valid())) state=fresh(id,Date.now(),restored.total+pending);
-      save();tick();notify();
-    } catch {failed=true;notify()}
+      const now=Date.now();
+      const restored=restore(saved,id,now);
+      state=pending || mode==="steam" || (store && !valid())
+        ? fresh(id,now,restored.total+pending) : restored;
+      pending=0;
+      save();
+      tick();
+    } catch {retryAt=Date.now()+60000}
+    finally {initializing=false;if(!disposed) notify()}
   }
   void init();
   const timer=window.setInterval(tick,1000);
   return {
     subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}},
-    mode:()=>mode, profileName, refreshLanguage, pollProfile,
+    mode:()=>mode, profileName, language:()=>lang,
+    showPanel(){
+      panelOpen=true;
+      void refreshLanguage();
+      if(!state) void init();
+      void pollProfile();
+      return ()=>{panelOpen=false};
+    },
+    setDeviceSupported(supported:boolean){deviceSupported=supported},
     available:()=>valid() || compatible(steam.SystemPowerStore),
     change(m:Mode){
       if(!["steam","silent","banner"].includes(m) || m===mode) return;
@@ -158,7 +180,7 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
       if(mode==="steam") return t.steamHint;
       const hint=mode==="banner"?t.bannerHint:t.silentHint;
       if(!valid()) return t.incompatible;
-      if(failed) return hint+" "+t.unavailable;
+      if(failed || (!state && !initializing)) return hint+" "+t.unavailable;
       if(!state || !prev || !store.m_bHasBattery || ![1,2,3].includes(store.m_eACState)) return hint+" "+t.waiting;
       return ready(state,Date.now()) ? hint+" "+t.ready : hint;
     },

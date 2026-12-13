@@ -1,3 +1,6 @@
+import asyncio
+import errno
+import stat
 import unittest
 from unittest.mock import AsyncMock, Mock, call, patch
 
@@ -11,8 +14,7 @@ class TestLimit(unittest.IsolatedAsyncioTestCase):
         for name, value in (("MODEL", "83N6\n"), ("VENDOR", "LENOVO\n"), ("LIMIT", "1\n")):
             item = self.enterContext(patch.object(main, name))
             item.read_text.return_value = value
-        main.LIMIT.stat.return_value = Mock(st_uid=0, st_mode=0o644)
-        main.LIMIT.is_symlink.return_value = False
+        main.LIMIT.lstat.return_value = Mock(st_uid=0, st_mode=stat.S_IFREG | 0o644)
         self.request = self.enterContext(patch.object(main, "user_request"))
         self.enterContext(patch.object(main.asyncio, "sleep", new_callable=AsyncMock))
         self.plugin = main.Plugin()
@@ -57,18 +59,52 @@ class TestLimit(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(main.UnsupportedModel):
             await self.plugin.set_limit(False)
         main.MODEL.read_text.return_value = "83N6"
-        for uid, mode, link in [(1000, 0o644, False), (0, 0o666, False), (0, 0o644, True)]:
-            main.LIMIT.stat.return_value = Mock(st_uid=uid, st_mode=mode)
-            main.LIMIT.is_symlink.return_value = link
+        for uid, mode in [(1000, stat.S_IFREG | 0o644), (0, stat.S_IFREG | 0o666),
+                          (0, stat.S_IFLNK | 0o644), (0, stat.S_IFDIR | 0o644)]:
+            main.LIMIT.lstat.return_value = Mock(st_uid=uid, st_mode=mode)
             with self.assertRaises(PermissionError):
                 await self.plugin.set_limit(False)
-        main.LIMIT.is_symlink.return_value = False
+        main.LIMIT.lstat.return_value = Mock(st_uid=0, st_mode=stat.S_IFREG | 0o644)
         main.LIMIT.read_text.return_value = "unexpected"
         with self.assertRaises(RuntimeError):
             await self.plugin.set_limit(False)
         main.LIMIT.read_text.side_effect = FileNotFoundError()
         self.assertEqual(await self.plugin.charge_status(), {"status": "missing"})
-        self.request.assert_not_called()
+        self.request.assert_called_once_with("check")
+
+    async def test_only_transient_read_failure_is_retried(self):
+        main.LIMIT.read_text.side_effect = ["1", OSError(errno.EIO, "busy"), "0"]
+        self.assertFalse(await self.plugin.set_limit(False))
+        self.request.assert_awaited_once_with("off")
+        main.LIMIT.read_text.side_effect = ["0", PermissionError(errno.EACCES, "denied"), "1"]
+        with self.assertRaises(PermissionError):
+            await self.plugin.set_limit(True)
+        self.assertEqual(self.request.await_count, 2)
+
+    async def test_probe_and_change_overlap_in_either_order(self):
+        for first in ("check", "off"):
+            started, second, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+            main.LIMIT.read_text.return_value = "1"
+
+            async def block(action):
+                if action == first:
+                    started.set()
+                    await release.wait()
+                else:
+                    second.set()
+                if action == "off":
+                    main.LIMIT.read_text.return_value = "0"
+
+            self.request.side_effect = block
+            actions = {"check": self.plugin.charge_status(), "off": self.plugin.set_limit(False)}
+            one = asyncio.create_task(actions.pop(first))
+            await asyncio.wait_for(started.wait(), 1)
+            two = asyncio.create_task(actions.popitem()[1])
+            await asyncio.wait_for(second.wait(), 1)
+            release.set()
+            status, state = await asyncio.gather(*((one, two) if first == "check" else (two, one)))
+            self.assertEqual(status, {"status": "ok", "enabled": False})
+            self.assertFalse(state)
 
 
 class TestUserSession(unittest.IsolatedAsyncioTestCase):
@@ -111,15 +147,16 @@ class TestUserSession(unittest.IsolatedAsyncioTestCase):
              patch.object(charge.os, "geteuid", return_value=1000), \
              patch.object(charge.Path, "read_text") as read, patch.object(charge, "run") as run:
             with self.assertRaises(PermissionError):
-                charge.check_session()
+                charge.check_device()
             uid.return_value = 1000
             good = "User=1000\nActive=yes\nRemote=no\nSeat=seat0\nLockedHint=no"
             for bad in ("Remote=yes", "Active=no", "LockedHint=yes", "User=1001", "Seat=seat1"):
-                read.side_effect = ["LENOVO", "83N6"]
-                run.side_effect = ["1", good + "\n" + bad]
+                key = bad.split("=")[0]
+                invalid = [bad if line.startswith(key + "=") else line for line in good.splitlines()]
+                run.side_effect = ["1", "\n".join(invalid)]
                 with self.assertRaises(PermissionError):
                     charge.check_session()
-            read.side_effect = ["LENOVO", "83N6", "1 (test) " + "0 " * 20]
+            read.side_effect = ["1 (test) " + "0 " * 20]
             run.side_effect = ["1", good, PermissionError()]
             with self.assertRaises(PermissionError):
                 charge.check_session()
@@ -130,6 +167,7 @@ class TestUserSession(unittest.IsolatedAsyncioTestCase):
 
 class TestUPower(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(charge, "check_device"))
         self.session = self.enterContext(patch.object(charge, "check_session"))
         self.run = self.enterContext(patch.object(charge, "run"))
         self.run.return_value = 's "BAT0"\nb true\nu 4'
@@ -153,6 +191,17 @@ class TestUPower(unittest.TestCase):
             self.assertIn("--allow-interactive-authorization=no", self.run.call_args.args)
             self.mode.read_text.return_value = "0"
             self.types.read_text.return_value = "Fast [Standard] Long_Life"
+
+    def test_lock_during_slow_hardware_check_cancels_the_write(self):
+        def read_modes():
+            self.session.side_effect = PermissionError("locked during read")
+            return "Fast Standard [Long_Life]"
+
+        self.types.read_text.side_effect = read_modes
+        with self.assertRaises(PermissionError):
+            charge.request("off")
+        self.session.assert_called_once()
+        self.assertTrue(all("call" not in c.args for c in self.run.call_args_list))
 
     def test_panel_probe_avoids_transient_charge_types_error(self):
         self.types.read_text.side_effect = OSError("Fast and Long Life both selected")
@@ -254,7 +303,7 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
 
     async def test_only_confirmed_restoration_allows_sleep(self):
         for result, reply, ac, allowed in ((0,b"restored\n","1",True),(0,b"","1",False),
-                                          (1,b"restored\n","1",False),(0,b"restored\n","0",False)):
+                                          (0,b"restored\n","0",False)):
             plugin = main.Plugin()
             self.assertFalse(await plugin.display_session("finish"))
             guard = plugin._guard = Mock(returncode=None)
@@ -272,37 +321,117 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await plugin.display_session("finish"))
 
 
+    async def test_worker_failure_is_reported_for_both_exit_routes(self):
+        for action in ("stop", "finish"):
+            p = main.Plugin()
+            p._guard = Mock(returncode=1, wait=AsyncMock(return_value=1))
+            with self.assertRaises(RuntimeError):
+                await p.display_session(action)
+
+
 class TestDisplay(unittest.TestCase):
-    def test_until_completion_issues_ack_only_after_restoring_output(self):
-        directory=Mock()
-        directory.__truediv__=Mock(return_value=directory)
-        directory.read_text.side_effect=["Off","connected","Off","On"]
-        with patch.object(display.os,"getuid",return_value=1000), patch.object(display.os,"geteuid",return_value=1000), patch.object(display,"plugged",return_value=True), patch.object(display,"connector", return_value=(directory,"drm_sleep_internal_screen")), patch.object(display,"invoke",return_value="drm_sleep_internal_screen:") as run, patch.object(display.signal,"signal"), patch.object(display.time,"sleep"), patch.object(display.select,"select",return_value=([0],[],[])), patch.object(display.os,"read",return_value=b"!"), patch("builtins.print") as out:
-            display.session(None)
-            self.assertEqual(out.call_args_list,[call("active",flush=True),call("restored",flush=True)])
-            self.assertEqual(run.call_args_list[-1],call("drm_sleep_internal_screen","0"))
+    command = "drm_sleep_internal_screen"
+
+    def setUp(self):
+        def replace(obj, name, **options):
+            return self.enterContext(patch.object(obj, name, **options))
+
+        self.uid = replace(display.os, "getuid", return_value=1000)
+        replace(display.os, "geteuid", return_value=1000)
+        self.ac = replace(display, "plugged", return_value=True)
+        self.status, self.dpms = Mock(), Mock()
+        self.status.read_text.return_value = "connected"
+        self.dpms.read_text.return_value = "On"
+        directory = Mock()
+        directory.__truediv__ = Mock(side_effect={"status": self.status, "dpms": self.dpms}.__getitem__)
+        replace(display, "connector", return_value=(directory, self.command))
+        self.invoke = replace(display, "invoke", side_effect=self.output)
+        self.clock = replace(display.time, "clock_gettime", return_value=0)
+        replace(display.signal, "signal")
+        replace(display.time, "sleep")
+        replace(display.select, "select", return_value=([0], [], []))
+        self.pipe = replace(display.os, "read", return_value=b"!")
+        self.saver = replace(display, "EnergySaver").return_value
+        self.saver.current.return_value = self.saver.restore.return_value = True
+        self.out = self.enterContext(patch("builtins.print"))
+
+    def output(self, command, value=None):
+        if command == "help":
+            return self.command + ":"
+        self.dpms.read_text.return_value = "On" if value == "0" else "Off"
+
+    def test_completion_requires_screen_and_profile_restoration(self):
+        display.session(None, True)
+        self.assertEqual(self.out.call_args_list, [call("active", flush=True), call("restored", flush=True)])
+        self.assertEqual(self.invoke.call_args_list[-1], call(self.command, "0"))
+        self.saver.start.assert_called_once()
+        self.saver.restore.assert_called_once()
 
     def test_unplugged_or_root_never_blanks(self):
-        with patch.object(display.os, "getuid",return_value=0) as uid, patch.object(display.os,"geteuid",return_value=1000), patch.object(display,"plugged",return_value=False), patch.object(display,"invoke") as invoke:
-            display.session(1800)
-            uid.return_value=1000
-            display.session(1800)
-            invoke.assert_not_called()
+        self.uid.return_value = 0
+        display.session(1800)
+        self.uid.return_value = 1000
+        self.ac.return_value = False
+        display.session(1800)
+        self.invoke.assert_not_called()
 
-    def test_restore_on_exit_timeout_disconnect_and_error(self):
-        command="drm_sleep_internal_screen"
-        for reason in ("eof","unplug","timeout","failure","disconnect","deadline"):
-            path=Mock()
-            path.__truediv__=Mock(return_value=path)
-            path.read_text.side_effect=["Off","disconnected" if reason=="disconnect" else "connected","Off","On","On"]
-            with patch.object(display.os,"getuid",return_value=1000), patch.object(display.os,"geteuid",return_value=1000), patch.object(display,"plugged",side_effect=[True,reason!="unplug"]), patch.object(display,"connector", return_value=(path,command)), patch.object(display,"invoke") as run, patch.object(display.time,"clock_gettime",side_effect=[0,0,1802 if reason=="deadline" else 1,13 if reason=="timeout" else 2]), patch.object(display.signal,"signal"), patch.object(display.time,"sleep"), patch.object(display.select,"select",return_value=([0],[],[])), patch.object(display.os,"read",return_value=b""), patch("builtins.print"):
-                run.side_effect=[command+":", OSError() if reason=="failure" else "", "", "", ""]
-                if reason=="failure":
-                    with self.assertRaises(OSError):
-                        display.session(1800)
-                else:
-                    display.session(1800)
-                self.assertEqual(run.call_args_list[:3],[call("help"),call(command,"1"),call(command,"0")])
+    def test_cancel_during_final_message_always_restores_but_never_sleeps(self):
+        for reason in ("manual wake", "profile", "disconnect", "unplug", "deadline", "heartbeat", "eof"):
+            with self.subTest(reason=reason):
+                self.status.read_text.return_value = "connected"
+                self.ac.return_value = self.saver.current.return_value = True
+                self.clock.return_value = 0
+                self.out.reset_mock()
+                self.saver.restore.reset_mock()
+
+                def interrupt(*args):
+                    if reason == "manual wake":
+                        self.dpms.read_text.return_value = "On"
+                    elif reason == "profile":
+                        self.saver.current.return_value = False
+                    elif reason == "disconnect":
+                        self.status.read_text.return_value = "disconnected"
+                    elif reason == "unplug":
+                        self.ac.return_value = False
+                    elif reason in ("deadline", "heartbeat"):
+                        self.clock.return_value = 10 if reason == "deadline" else 13
+                    return b"" if reason == "eof" else b"!"
+
+                self.pipe.side_effect = interrupt
+                display.session(10 if reason == "deadline" else 1800, True)
+                self.assertEqual(self.out.call_args_list, [call("active", flush=True)])
+                self.assertEqual(self.invoke.call_args_list[-1], call(self.command, "0"))
+                self.saver.restore.assert_called_once()
+
+    def test_dock_lost_during_restore_cancels_sleep(self):
+        self.status.read_text.side_effect = ["connected", "connected", "disconnected"]
+        display.session(None)
+        self.assertEqual(self.out.call_args_list, [call("active", flush=True)])
+
+    def test_failed_profile_restoration_still_wakes_display(self):
+        self.saver.restore.return_value = False
+        with self.assertRaises(RuntimeError):
+            display.session(None, True)
+        self.assertEqual(self.invoke.call_args_list[-1], call(self.command, "0"))
+        self.assertEqual(self.out.call_args_list, [call("active", flush=True)])
+
+    def test_failed_screen_restore_retries_three_times_and_reports_failure(self):
+        def fail(command, value=None):
+            if value == "0":
+                raise OSError()
+            return self.output(command, value)
+
+        self.invoke.side_effect = fail
+        with self.assertRaises(RuntimeError):
+            display.session(None)
+        self.assertEqual(self.invoke.call_args_list.count(call(self.command, "0")), 3)
+        self.assertEqual(self.out.call_args_list, [call("active", flush=True)])
+
+    def test_blank_failure_still_attempts_restoration(self):
+        self.invoke.side_effect = [self.command + ":", OSError(), ""]
+        with self.assertRaises(OSError):
+            display.session(1800)
+        self.assertEqual(self.invoke.call_args_list[-1], call(self.command, "0"))
 
 
 class TestEnergySaver(unittest.TestCase):
@@ -349,19 +478,5 @@ class TestEnergySaver(unittest.TestCase):
             display.select_profile("low-power")
             self.assertEqual(run.call_args.args[0],["/usr/bin/steamosctl","set-performance-profile","low-power"])
             self.assertFalse(run.call_args.kwargs.get("shell",False))
-
-    def test_controlled_exits_restore_even_when_steam_disappears(self):
-        for byte,restored in [(b"",True),(b"!",True),(b"!",False)]:
-            directory=Mock()
-            directory.__truediv__=Mock(return_value=directory)
-            directory.read_text.side_effect=["Off","connected","Off","On"]
-            with patch.object(display.os,"getuid",return_value=1000), patch.object(display.os,"geteuid",return_value=1000), patch.object(display,"plugged",return_value=True), patch.object(display,"connector", return_value=(directory,"drm_sleep_internal_screen")), patch.object(display,"invoke",return_value="drm_sleep_internal_screen:") as run, patch.object(display.signal,"signal"), patch.object(display.time,"sleep"), patch.object(display.select,"select",return_value=([0],[],[])), patch.object(display.os,"read",return_value=byte), patch.object(display,"EnergySaver") as manager, patch("builtins.print") as out:
-                manager.return_value.restore.return_value=restored
-                display.session(None,True)
-                manager.return_value.start.assert_called_once()
-                manager.return_value.restore.assert_called_once()
-                self.assertEqual(run.call_args_list[-1],call("drm_sleep_internal_screen","0"))
-                self.assertEqual(call("restored",flush=True) in out.call_args_list,byte==b"!" and restored)
-
 
 unittest.main()

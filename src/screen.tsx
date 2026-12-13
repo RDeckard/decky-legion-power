@@ -30,11 +30,23 @@ export function screenController(send:(action:string,eco?:boolean)=>Promise<bool
       let alive=true, timer:number|undefined;
       const queue=downloadSession(minutes,after);
       const check=()=>queue.check(snapshot(),Date.now(),performance.now());
-      const finish=()=>{
-        if(!alive) return;
+      const warn=(body:string)=>{
+        if(disposed) return;
+        try {toaster.toast({title:"Legion Power",body,playSound:false})}
+        catch { /* Notification availability must not block cleanup. */ }
+      };
+      async function restore(action:"finish"|"stop") {
+        try {return await send(action)}
+        catch {warn(t.restoreError);return false}
+      }
+      const clear=()=>{
         alive=false;end=undefined;queue.abort();
         window.clearTimeout(timer);
-        void send("stop").catch(()=>{});
+      };
+      const finish=()=>{
+        if(!alive) return;
+        clear();
+        void restore("stop");
       };
       end=finish;
       async function pulse(start=false){
@@ -46,13 +58,13 @@ export function screenController(send:(action:string,eco?:boolean)=>Promise<bool
         if(state==="sleep") {
           // Restore the output and release the idle inhibitor first. A timeout,
           // lost IPC, A/B or a new download while waiting always cancels sleep.
-          const restored=await send("finish").catch(()=>false);
+          const restored=await restore("finish");
           if(!alive || disposed) return;
           const sleep=restored===true && check()==="sleep";
-          alive=false;end=undefined;queue.abort();
+          clear();
           if(sleep) {
             try {(window as any).SuspendResumeStore.RequestSleep()}
-            catch {toaster.toast({title:"Legion Power",body:t.noSession,playSound:false})}
+            catch {warn(t.noSession)}
           }
           closeModal?.();
           return;
@@ -61,7 +73,7 @@ export function screenController(send:(action:string,eco?:boolean)=>Promise<bool
         if(!alive) return;
         if(!ok){
           finish();closeModal?.();
-          if(start) toaster.toast({title:"Legion Power",body:eco?t.ecoError:t.screenError,playSound:false});
+          if(start) warn(eco?t.ecoError:t.screenError);
           return;
         }
         timer=window.setTimeout(()=>void pulse(),2500);

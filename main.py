@@ -1,7 +1,9 @@
 """Legion Power. All plugin code runs under the regular handheld account."""
 from pathlib import Path
-import os
 import asyncio
+import errno
+import os
+import stat
 
 AC = Path("/sys/class/power_supply/ACAD/online")
 PROFILE = Path("/sys/class/platform-profile/platform-profile-0/profile")
@@ -16,11 +18,15 @@ class UnsupportedModel(RuntimeError):
     pass
 
 
+def supported_model():
+    return VENDOR.read_text().strip() == "LENOVO" and MODEL.read_text().strip() == "83N6"
+
+
 def read_limit():
-    if VENDOR.read_text().strip() != "LENOVO" or MODEL.read_text().strip() != "83N6":
+    if not supported_model():
         raise UnsupportedModel("Unsupported model")
-    info = LIMIT.stat()
-    if info.st_uid != 0 or info.st_mode & 0o222 != 0o200 or LIMIT.is_symlink():
+    info = LIMIT.lstat()
+    if info.st_uid != 0 or info.st_mode & 0o222 != 0o200 or not stat.S_ISREG(info.st_mode):
         raise PermissionError("Unexpected control permissions")
     value = LIMIT.read_text().strip()
     if value not in ("0", "1"):
@@ -60,44 +66,61 @@ async def user_request(action):
         raise RuntimeError("Missing UPower client acknowledgement")
 
 
+async def confirm_limit(expected):
+    # Retry only temporary read errors. Never retry a write on an ambiguous reply.
+    actual = None
+    for delay in (0.15, 0.35, 0.7, 1.0):
+        await asyncio.sleep(delay)
+        try:
+            actual = read_limit()
+        except OSError as exc:
+            if exc.errno not in (errno.EAGAIN, errno.EBUSY, errno.EIO, errno.ETIMEDOUT):
+                raise
+            actual = None
+        if actual == expected:
+            return actual
+    if actual is None:
+        raise OSError("Charge state unavailable")
+    return actual
+
+
 class Plugin:
-    _charge_lock = None
+    def __init__(self):
+        self._charge_lock = asyncio.Lock()
+        self._display_lock = asyncio.Lock()
+        self._guard = None
 
     async def charge_status(self):
         try:
-            enabled = read_limit()
+            if not supported_model():
+                return {"status": "model"}
+            # Check permissions first. Read the hardware only once, after any pending write.
+            try:
+                await user_request("check")
+                status = "ok"
+            except (OSError, RuntimeError, UnicodeError):
+                status = "readonly"
+            async with self._charge_lock:
+                return {"enabled": read_limit(), "status": status}
         except UnsupportedModel:
             return {"status": "model"}
         except (OSError, RuntimeError, UnicodeError):
             return {"status": "missing"}
-        try:
-            await user_request("check")
-        except (OSError, RuntimeError, UnicodeError):
-            return {"enabled": enabled, "status": "readonly"}
-        return {"enabled": enabled, "status": "ok"}
 
     async def set_limit(self, enabled):
         if type(enabled) is not bool:
             raise ValueError("Boolean required")
-        if self._charge_lock is None:
-            self._charge_lock = asyncio.Lock()
         if self._charge_lock.locked():
             raise RuntimeError("Charge change in progress")
         async with self._charge_lock:
             if read_limit() == enabled:
                 return enabled
             await user_request("on" if enabled else "off")
-            # UPower saves its own preference. Only a hardware read confirms the change.
-            for delay in (0.15, 0.35, 0.7, 1.0):
-                await asyncio.sleep(delay)
-                actual = read_limit()
-                if actual == enabled:
-                    break
-            return actual
+            return await confirm_limit(enabled)
 
     async def power_profile(self):
         try:
-            if VENDOR.read_text().strip() != "LENOVO" or MODEL.read_text().strip() != "83N6":
+            if not supported_model():
                 return None
             if PROFILE_NAME.read_text().strip() != "lenovo-wmi-gamezone":
                 return None
@@ -106,40 +129,36 @@ class Plugin:
         except (OSError, UnicodeError):
             return None
 
-    _guard = None
-    _lock = None
-
     async def _stop_display(self, confirm=False):
         guard, self._guard = self._guard, None
-        if guard is not None:
-            if confirm and guard.returncode is None and not guard.stdin.is_closing():
-                try:
-                    guard.stdin.write(b"!")
-                    await guard.stdin.drain()
-                except OSError:
-                    pass
-            guard.stdin.close()  # EOF triggers restoration, including after a backend crash.
+        if guard is None:
+            return not confirm
+        if confirm and guard.returncode is None and not guard.stdin.is_closing():
             try:
-                await asyncio.wait_for(guard.wait(), timeout=14)
-            except asyncio.TimeoutError:
-                # Do not kill a worker in the middle of restoring the screen.
-                if guard.returncode is None:
-                    self._guard = guard
-                return False
-            if confirm:
-                return (guard.returncode == 0 and
-                        await guard.stdout.readline() == b"restored\n" and
-                        AC.read_text().strip() == "1")
-        return not confirm
+                guard.stdin.write(b"!")
+                await guard.stdin.drain()
+            except OSError:
+                pass
+        guard.stdin.close()  # EOF triggers restoration, including after a backend crash.
+        try:
+            result = await asyncio.wait_for(guard.wait(), timeout=14)
+        except asyncio.TimeoutError:
+            # Leave a worker restoring the screen alone, and prevent a competing start.
+            if guard.returncode is None:
+                self._guard = guard
+            raise
+        if result != 0:
+            raise RuntimeError("Display or profile restoration could not be confirmed")
+        if not confirm:
+            return True
+        return await guard.stdout.readline() == b"restored\n" and AC.read_text().strip() == "1"
 
     async def display_session(self, action, eco=False):
         if type(action) is not str or action not in ("until", "30", "60", "120", "240", "pulse", "finish", "stop"):
             raise ValueError("Unknown screen action")
         if type(eco) is not bool or (eco and action in ("pulse", "finish", "stop")):
             raise ValueError("Boolean energy setting on start only")
-        if self._lock is None:
-            self._lock = asyncio.Lock()
-        async with self._lock:
+        async with self._display_lock:
             if action in ("stop", "finish"):
                 return await self._stop_display(confirm=action == "finish")
             guard = self._guard
@@ -150,15 +169,11 @@ class Plugin:
                     guard.stdin.write(b"+")
                     await guard.stdin.drain()
                     return True
-                except (ConnectionError, OSError):
+                except OSError:
                     return False
             if guard and guard.returncode is None:
                 return False
-            if VENDOR.read_text().strip() != "LENOVO" or MODEL.read_text().strip() != "83N6":
-                return False
-            if AC.read_text().strip() != "1":
-                return False
-            if not handheld_user():
+            if not handheld_user() or not supported_model() or AC.read_text().strip() != "1":
                 return False
             # Already running as the normal account. Do not call setgroups or setuid.
             helper = Path(__file__).absolute().with_name("display.py")

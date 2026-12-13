@@ -2,9 +2,8 @@ import {callable, definePlugin, useQuickAccessVisible} from "@decky/api";
 import {PanelSection, PanelSectionRow, ToggleField, ButtonItem, DropdownItem, ConfirmModal, Navigation, showModal} from "@decky/ui";
 import {useEffect, useState} from "react";
 import {track} from "./tracker";
-
 import {screenController} from "./screen";
-import {messages} from "./language";
+import type {messages} from "./language";
 
 type Charge = {status:"ok"|"readonly"|"model"|"missing"|"checking", enabled?:boolean};
 const getCharge = callable<[],Charge>("charge_status");
@@ -13,6 +12,7 @@ const setLimit = callable<[boolean],boolean>("set_limit");
 export default definePlugin(() => {
   const tracker=track(callable<[],string|null>("power_profile"));
   const screens=screenController(callable<[string,boolean?],boolean>("display_session"));
+  let changing=false;
   let historyDialog:ReturnType<typeof showModal>|undefined;
   function showHistory(t:ReturnType<typeof messages>) {
     const report=tracker.history(t);
@@ -52,29 +52,28 @@ export default definePlugin(() => {
     const visible = useQuickAccessVisible();
     const [, refresh] = useState(0);
     useEffect(()=>tracker.subscribe(()=>refresh(n=>n+1)),[]);
-    const [t,setMessages]=useState(messages(window.navigator?.language));
+    const t=tracker.language();
     const [charge,setCharge]=useState<Charge>({status:"checking"});
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState<"failed"|"rejected"|null>(null);
-    useEffect(()=>{
-      let active=true;
-      if(visible) void tracker.pollProfile();
-      const timer=visible ? window.setInterval(()=>{if(!tracker.profileToast()) void tracker.pollProfile()},2500) : undefined;
-      tracker.refreshLanguage()
-        .then(value=>{if(active) setMessages(value)});
-      return ()=>{active=false;clearInterval(timer)};
-    },[visible]);
+    useEffect(()=>visible ? tracker.showPanel() : undefined,[visible]);
     useEffect(()=>{
       if(!visible || busy) return;
       let active=true;
       setError(null);
       setCharge({status:"checking"});
-      loadCharge().then(v=>{if(active) setCharge(v)});
+      loadCharge().then(value=>{
+        if(!active) return;
+        tracker.setDeviceSupported(value.status!=="model");
+        setCharge(value);
+      });
       return ()=>{active=false};
     },[visible]);
     const disabled=busy || charge.status!=="ok";
     async function change(on:boolean) {
-      if(disabled || typeof on!=="boolean") return;
+      // A repeated controller event may arrive before React has rendered busy.
+      if(changing || disabled || typeof on!=="boolean") return;
+      changing=true;
       setBusy(true);
       setError(null);
       try {
@@ -86,7 +85,7 @@ export default definePlugin(() => {
       } catch {
         setError("failed");
         setCharge(await loadCharge());
-      } finally {setBusy(false)}
+      } finally {changing=false;setBusy(false)}
     }
     const detail=charge.status==="ok" ? (error?t[error]:charge.enabled?t.on:t.off) : t[charge.status];
     const otherModel=charge.status==="model";

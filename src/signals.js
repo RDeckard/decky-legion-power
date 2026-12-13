@@ -14,10 +14,9 @@ export function monitor() {
       out.banner=true;
     }
     if(ac===2 || ac===3) plugged=ac;
-    if(gap || ![2,3].includes(ac) || !Number.isFinite(level) || level<0 || level>1) {
-      samples=[];
-      if(![2,3].includes(ac) || !Number.isFinite(level) || level<0 || level>1) return out;
-    }
+    const valid=(ac===2 || ac===3) && Number.isFinite(level) && level>=0 && level<=1;
+    if(gap || !valid) samples=[];
+    if(!valid) return out;
     if(!samples.length || time-samples[samples.length-1].time>=10000)
       samples.push({time,level:level*100});
     // A sliding 5 minute baseline with medians at both ends and the middle.
