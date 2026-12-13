@@ -239,6 +239,55 @@ test("the unified panel keeps alerts and downloads usable when charging is read-
  cleanup.forEach(f=>f?.());
  plugin.onDismount();
 });
+test("a confirmed switch uses the driver reply, failures reload hardware state once",async()=>{
+ const calls=[], states=[], deps=[], cleanup=[];
+ let fail=false,idx,hook;
+ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
+   _version:2,useQuickAccessVisible:()=>true,callable:name=>async arg=>{
+     if(name==="charge_status"){calls.push("read");return {status:"ok",enabled:true}}
+     if(name==="set_limit"){calls.push(arg);if(fail) throw Error("not available");return arg}
+     return null;
+   }
+ });
+ SP_REACT.useState=x=>{
+   const i=idx++;
+   if(!(i in states))states[i]=x;
+   return [states[i],v=>{states[i]=typeof v==="function"?v(states[i]):v}];
+ };
+ const effects=[];
+ SP_REACT.useEffect=(f,values)=>{
+   const i=hook++;
+   if(!deps[i]||values.some((v,n)=>v!==deps[i][n])){
+     effects.push(()=>{cleanup[i]?.();cleanup[i]=f()});
+     deps[i]=values;
+   }
+ };
+ const plugin=(await import('./dist/index.js?confirmation')).default();
+ const render=()=>{
+   idx=hook=0;
+   const rows=plugin.content.type().props.children.filter(Boolean).map(r=>r.props.children.props);
+   effects.splice(0).forEach(f=>f());
+   return rows.find(row=>row.label===en.limit);
+ };
+ const finish=()=>new Promise(r=>setImmediate(r));
+ render();await finish();
+ const field=render();
+ assert.equal(field.checked,true);
+ const change=field.onChange(false);
+ assert.equal(render().disabled,true);
+ await change;await finish();
+ assert.equal(render().checked,false);
+ assert.deepEqual(calls,["read",false]);
+ fail=true;
+ await render().onChange(true);
+ await finish();
+ const result=render();
+ assert.equal(result.checked,true);
+ assert.equal(result.description,en.failed);
+ assert.deepEqual(calls,["read",false,true,"read"]);
+ cleanup.forEach(f=>f?.());
+ plugin.onDismount();
+});
 test('Steam names, browser locales and all translated placeholders',async()=>{
  const cases={
    en:['english','en-US','unlisted','constructor'],

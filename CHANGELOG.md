@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.0 — 2026-12-13
+
+- First stable release of the 1.x series. Starting here, stable releases keep their status when a newer version ships. The 0.x packages remain available as pre-releases.
+- Opening the panel skips an unnecessary charge type read. On the Go S, that read can time out when firmware temporarily reports both Fast and Long Life. Every requested change still checks the charging mode first and refuses conflicting readings.
+- The panel uses the Lenovo driver confirmation returned by the switch instead of immediately querying the battery again. The same ZIP covers all features without a Decky root flag.
+
 ## 0.7.0 — 2026-12-13
 
 - One installable ZIP replaces Filter and Full. Existing alert preferences and local history keep their storage keys.

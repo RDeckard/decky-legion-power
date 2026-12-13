@@ -154,6 +154,16 @@ class TestUPower(unittest.TestCase):
             self.mode.read_text.return_value = "0"
             self.types.read_text.return_value = "Fast [Standard] Long_Life"
 
+    def test_panel_probe_avoids_transient_charge_types_error(self):
+        self.types.read_text.side_effect = OSError("Fast and Long Life both selected")
+        charge.request("check")
+        self.types.read_text.assert_not_called()
+        self.mode.read_text.assert_not_called()
+        with self.assertRaises(OSError):
+            charge.request("off")
+        self.types.read_text.assert_called_once()
+        self.assertTrue(all("call" not in c.args for c in self.run.call_args_list))
+
     def test_refuse_nonfirmware_battery_fast_mode_or_conflicting_readings(self):
         with self.assertRaises(ValueError):
             charge.request("not an action")

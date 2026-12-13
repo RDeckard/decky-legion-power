@@ -1,6 +1,6 @@
 # Permissions and security review
 
-## Legion Power 0.7.0
+## Legion Power 1.0.0
 
 There is one ZIP. Its manifest has an empty flags array. [Decky Loader 3.3.1](https://github.com/SteamDeckHomebrew/decky-loader/blob/v3.3.1/backend/decky_loader/plugin/sandboxed_plugin.py#L65-L76) runs the Python backend as the host user. Decky Loader and system services have their own permissions. The plugin does not change those permissions, install a system service, request a password or edit Steam files.
 
@@ -10,10 +10,10 @@ People upgrading from Filter now receive a Python backend. Code running as your 
 
 The panel reads the Lenovo conservation setting only on LENOVO 83N6. It accepts a root-owned control with owner-only write bits, no final symlink and a value of 0 or 1. The plugin never opens a sysfs file for writing.
 
-- An explicit switch change accepts only a boolean. Repeated requests for the current state are harmless. Concurrent changes are refused. Opening the panel only checks availability.
+- An explicit switch change accepts only a boolean. Repeated requests for the current state are harmless. Concurrent changes are refused. Opening the panel reads conservation_mode and checks availability without reading charge_types. The driver can briefly report conflicting modes after a change. Only an explicit change reads charge_types, before asking UPower to change anything.
 - The backend runs a fixed Python helper with the normal user's systemd manager in a transient unit. The helper has NoNewPrivileges, a time limit and a fixed argument list. No shell, caller-controlled path or general command interface is provided.
 - The helper checks UID 1000, device identity, the active unlocked local session on seat0, and the normal noninteractive Polkit authorization for UPower. It never grants itself permissions. UPower performs its own authorization check.
-- Only the internal BAT0 with firmware-managed thresholds and a known Standard or Long Life selection is accepted. An unknown, inconsistent or Fast selection disables changes. The only write request is the boolean [EnableChargeThreshold method](https://upower.freedesktop.org/docs/Device.html) on that battery. No automatic change occurs at plugin load.
+- Only the internal BAT0 with firmware-managed thresholds and a known Standard or Long Life selection is accepted. An unknown, inconsistent or Fast selection causes the request to be refused. The only write request is the boolean [EnableChargeThreshold method](https://upower.freedesktop.org/docs/Device.html) on that battery. No automatic change occurs at plugin load.
 - UPower can remember and reapply its preference. Its reported value may differ from firmware after a change made elsewhere. The panel reads the Lenovo driver independently. A failed request or lost reply can leave the outcome uncertain. Check the actual state before retrying. No privileged fallback is attempted.
 
 On a Legion Go S 83N6 with SteamOS 3.9.8 and UPower 1.91.3, the driver switched from Long Life to Standard and back in a supervised test. The 80% limit remained enabled across a reboot. Other system versions and models are unverified.

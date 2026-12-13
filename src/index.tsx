@@ -40,6 +40,14 @@ export default definePlugin(() => {
     historyDialog=modal;
     void modal.ClosedPromise.then(()=>{if(historyDialog===modal) historyDialog=undefined});
   }
+  async function loadCharge():Promise<Charge> {
+    try {
+      const v=await getCharge();
+      if(v?.status==="model" ||
+        (["ok","readonly"].includes(v?.status) && typeof v?.enabled==="boolean")) return v;
+    } catch { /* Treat a missing backend as unavailable. */ }
+    return {status:"missing"};
+  }
   function Panel() {
     const visible = useQuickAccessVisible();
     const [, refresh] = useState(0);
@@ -59,15 +67,11 @@ export default definePlugin(() => {
     useEffect(()=>{
       if(!visible || busy) return;
       let active=true;
+      setError(null);
       setCharge({status:"checking"});
-      getCharge().then(v=>{
-        if(!active) return;
-        const valid=v?.status==="model" ||
-          (["ok","readonly"].includes(v?.status) && typeof v?.enabled==="boolean");
-        setCharge(valid?v:{status:"missing"});
-      },()=>{if(active) setCharge({status:"missing"})});
+      loadCharge().then(v=>{if(active) setCharge(v)});
       return ()=>{active=false};
-    },[visible,busy]);
+    },[visible]);
     const disabled=busy || charge.status!=="ok";
     async function change(on:boolean) {
       if(disabled || typeof on!=="boolean") return;
@@ -75,9 +79,13 @@ export default definePlugin(() => {
       setError(null);
       try {
         const actual=await setLimit(on);
+        // The backend already read back the firmware. Don't probe the battery twice.
+        if(typeof actual!=="boolean") throw Error("Missing hardware confirmation");
+        setCharge({status:"ok",enabled:actual});
         if(actual!==on) setError("rejected");
       } catch {
         setError("failed");
+        setCharge(await loadCharge());
       } finally {setBusy(false)}
     }
     const detail=charge.status==="ok" ? (error?t[error]:charge.enabled?t.on:t.off) : t[charge.status];

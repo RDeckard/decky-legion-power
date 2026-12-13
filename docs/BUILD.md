@@ -1,4 +1,4 @@
-# Building Legion Power 0.7.0
+# Building Legion Power 1.0.0
 
 Tested locally with Linux, Node 24.22.3, pnpm 11.25.0 and Python 3.14.4. Build as an ordinary user. No Steam installation or elevated privileges are needed.
 

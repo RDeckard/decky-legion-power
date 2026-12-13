@@ -44,14 +44,18 @@ def request(action):
                 "ChargeThresholdSettingsSupported")
     if props.splitlines() != ['s "BAT0"', "b true", "u 4"]:
         raise PermissionError("Unsupported UPower battery")
-    # Check only on panel open or an explicit change. Never poll charge_types.
+    # A transitional Fast + Long Life state can stall or fail this kernel read.
+    # A panel refresh needs only UPower availability, never a charge mode change.
+    if action == "check":
+        return
+    # Refuse changes if the driver reports Fast, contradictory data or an error.
     modes = TYPES.read_text().split()
     if modes not in (["Fast", "Standard", "[Long_Life]"], ["Fast", "[Standard]", "Long_Life"]):
         raise PermissionError("Unexpected or fast charging mode")
     current = MODE.read_text().strip()
     if current != ("1" if "[Long_Life]" in modes else "0"):
         raise PermissionError("Inconsistent firmware state")
-    if action == "check" or (action == "on") == (current == "1"):
+    if (action == "on") == (current == "1"):
         return
     run(*BUS, "call", *TARGET, "EnableChargeThreshold", "b", "true" if action == "on" else "false")
 
