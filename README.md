@@ -4,13 +4,13 @@
 
 A small Decky plugin for people whose game keeps getting interrupted by Steam’s **Slow Charger** dialog on the Lenovo Legion Go S. It can hide that dialog, count how often Steam tries to open it, and suggest when to try playing without the filter.
 
-**[Download the 0.4.0 pre-release](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.4.0)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
+**[Download the 0.5.0 pre-release](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
 
 > A weak charger can still drain the battery during play. Check the power source first. Leave the warning visible if the charge level is falling or the cause is unclear. The plugin cannot change USB-C power delivery.
 
 <img src="docs/images/full-en.png" width="360" alt="Legion Power Full in Decky with the Slow Charger filter and 80% charge limit enabled">
 
-**Languages in 0.5.0** · English, French, German, Spanish, Italian, Portuguese (Portugal and Brazil), Japanese, Korean and Chinese (simplified and traditional). [Build 0.5.0 from source](docs/BUILD.md) for all 11 locales. The 0.4.0 download supports English and French.
+**Languages in 0.5.0** · English, French, German, Spanish, Italian, Portuguese (Portugal and Brazil), Japanese, Korean and Chinese (simplified and traditional). Both ZIPs include all 11 locales.
 
 ## Which ZIP should I use?
 
@@ -27,7 +27,7 @@ Both public 0.4.0 ZIPs were tested on a Legion Go S 83N6 running SteamOS 3.9.8 a
 
 ## Installation
 
-1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.4.0). GitHub’s automatic source ZIP cannot be installed directly.
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0). GitHub’s automatic source ZIP cannot be installed directly.
 2. Copy one versioned ZIP to the handheld. Check its hash against the trusted SHA256SUMS file. When changing editions, uninstall the previous edition first to avoid leaving a backend behind.
 3. Enable developer mode in Decky settings. Open **Developer → Install from ZIP**, select the file and review the prompt.
 4. Open **… → Decky → Legion Power**. The UI follows Steam’s language, with English as the fallback.

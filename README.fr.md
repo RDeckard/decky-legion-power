@@ -4,13 +4,13 @@
 
 Legion Power permet de masquer la fenêtre **Chargeur lent** qui interrompt parfois les jeux sur le Lenovo Legion Go S. Il compte les ouvertures bloquées et indique quand il peut être utile de réessayer sans filtre.
 
-**[Télécharger la préversion 0.4.0](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.4.0)** · Choisis Filter ou Full. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
+**[Télécharger la préversion 0.5.0](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0)** · Choisis Filter ou Full. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
 
 > Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
 
 <img src="docs/images/full-fr.png" width="360" alt="Legion Power Full dans Decky avec le filtre Chargeur lent et la limite à 80 % activés">
 
-**Langues de la 0.5.0** · Français, anglais, allemand, espagnol, italien, portugais (Portugal et Brésil), japonais, coréen et chinois (simplifié et traditionnel). [Compile la 0.5.0](docs/BUILD.md) pour profiter des 11 variantes. Les ZIP de la 0.4.0 proposent le français et l’anglais.
+**Langues de la 0.5.0** · Français, anglais, allemand, espagnol, italien, portugais (Portugal et Brésil), japonais, coréen et chinois (simplifié et traditionnel). Les deux ZIP incluent les 11 variantes.
 
 ## Choisir une édition
 
@@ -21,7 +21,7 @@ Nous avons testé les deux ZIP publics de la 0.4.0 sur un Legion Go S 83N6 sous 
 
 ## Installer et tester
 
-1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge une des deux éditions](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.4.0). Le ZIP du code source de GitHub ne convient pas.
+1. Installe [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). [Construis le ZIP](docs/BUILD.md) ou [télécharge une des deux éditions](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0). Le ZIP du code source de GitHub ne convient pas.
 2. Vérifie la somme SHA-256 et copie le ZIP choisi sur la console. Les deux éditions partagent le même nom. Désinstalle l’ancienne avant de changer d’édition.
 3. Active le mode développeur de Decky. Dans **Paramètres → Développeur → Installer depuis un ZIP**, sélectionne l’archive et lis la demande de confirmation.
 4. Ouvre **… → Decky → Legion Power**. Le panneau suit la langue de Steam et utilise l’anglais par défaut.

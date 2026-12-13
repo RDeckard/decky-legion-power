@@ -1,6 +1,6 @@
 # Changes
 
-## 0.5.0 — Unreleased
+## 0.5.0 — Pre-release
 
 - Added German, Spanish, Italian, Japanese, Korean, European and Brazilian Portuguese, and simplified and traditional Chinese in both editions.
 - Added Steam language aliases, regional locale handling and translation checks.
