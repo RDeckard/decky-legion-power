@@ -1,39 +1,87 @@
 import en from "./locales/en.js";
+import {messages, resolveMessages} from "./language.js";
 import {compatible,suppress} from "./filter.js";
+import {monitor,observeProfile,profiles} from "./signals.js";
 import {fresh, version, restore, sample, blocked, describe} from "./observation.js";
+import {toaster} from "@decky/api";
 
 const pref="legion-power.mute.v1", key="legion-power.observation.v2";
-export function track() {
+const alert="legion-power.alert.v1", discharge="legion-power.drain.v1", badge="legion-power.profile.v1";
+type Mode="steam"|"banner"|"silent";
+type T=typeof en;
+export function track(readProfile:(()=>Promise<string|null>)|null) {
   const steam=window as any;
   let hook:ReturnType<typeof suppress>=null, store:any, disposed=false;
   let state:ReturnType<typeof fresh>|undefined, prev:any, lastWrite=0;
-  // Fresh installs show Steam warnings until the user opts in. Versions
-  // 0.2 and 0.3 recorded history but left the default "on" preference unset.
-  let wanted=false, failed=false, pending=0;
+  let mode:Mode="steam", failed=false, pending=0, drain=false, profileToast=false;
+  let lang=messages(window.navigator?.language);
+  let profile:string|null|undefined, reading=false, lastProfile=0;
+  let range:number[]|null=null, next=0;
+  const power=monitor(), changed=observeProfile();
+  const listeners=new Set<()=>void>();
+  const notify=()=>listeners.forEach(f=>f());
+  function say(body:string) {
+    if(disposed) return;
+    try {toaster.toast({title:"Legion Power",body,duration:4000,expiration:5000,
+      playSound:false,showNewIndicator:false,critical:false,showToast:true})} catch {}
+  }
+  function profileName(t:T) {
+    if(profile===undefined) return t.checking;
+    return profile ? t[profile as "low-power"|"balanced"|"performance"|"custom"] : t.noProfile;
+  }
+  async function pollProfile() {
+    if(!readProfile || disposed || reading) return;
+    reading=true; lastProfile=Date.now();
+    try {
+      const current=await readProfile().catch(()=>null);
+      if(disposed) return;
+      const previous=profile;
+      profile=current && profiles.includes(current)?current:null;
+      if(changed(profile) && profileToast) say(lang.profile+" · "+profileName(lang));
+      if(profile!==previous) notify();
+    } finally {reading=false}
+  }
+  function refreshLanguage(){
+    return resolveMessages(steam.SteamClient,window.navigator?.language).then(t=>lang=t);
+  }
+  void refreshLanguage();
+  // Fresh installs leave Steam alone. Upgrades keep silent filtering and history.
   try {
     const choice=localStorage.getItem(pref);
     const old=choice===null && JSON.parse(localStorage.getItem(key) || "null");
-    wanted=choice==="on" || (typeof old?.id==="string" && Number.isSafeInteger(old?.since));
+    if(choice==="on" || (typeof old?.id==="string" && Number.isSafeInteger(old?.since)))
+      mode=localStorage.getItem(alert)==="banner"?"banner":"silent";
+    drain=localStorage.getItem(discharge)==="on";
+    profileToast=localStorage.getItem(badge)==="on";
   } catch { failed=true; }
-  const listeners=new Set<()=>void>();
-  const notify=()=>listeners.forEach(f=>f());
   function save() {
-    if (!state) return;
     try {
-      localStorage.setItem(pref,wanted?"on":"off");
-      localStorage.setItem(key,JSON.stringify(state)); lastWrite=Date.now();failed=false}
-    catch {failed=true}
+      localStorage.setItem(pref,mode==="steam"?"off":"on");
+      localStorage.setItem(alert,mode);
+      localStorage.setItem(discharge,drain?"on":"off");
+      localStorage.setItem(badge,profileToast?"on":"off");
+      if(state) localStorage.setItem(key,JSON.stringify(state));
+      lastWrite=Date.now();failed=false;
+    } catch {failed=true}
+  }
+  function sense() {
+    const s=steam.SystemPowerStore;
+    const event=power.update(s?.m_bHasBattery?s.m_eACState:0,s?.m_flBatteryLevel,Date.now(),performance.now());
+    range=event.range;
+    if(event.banner && mode==="banner" && valid()) say(lang.slowNotice);
+    if(event.drain && drain && range) say(lang.drain+" · "+range.join("% → ")+"%");
   }
   function count() {
+    sense();
     if (!state) {pending++;return}
     state=blocked(state,Date.now());
     prev=undefined;
     save();notify();
   }
   function valid() {return !!hook?.valid() && store===steam.SystemPowerStore}
-  function apply(on:boolean) {
-    hook?.();hook=null;prev=undefined;wanted=on;
-    if(on) {
+  function apply() {
+    hook?.();hook=null;prev=undefined;
+    if(mode!=="steam") {
       store=steam.SystemPowerStore;
       hook=suppress(store,count);
     }
@@ -43,15 +91,21 @@ export function track() {
     prev=undefined;save();
   }
   function tick() {
-    if(!wanted || disposed) return;
+    if(disposed) return;
+    const now=Date.now();
+    if(profileToast && (now<lastProfile || now-lastProfile>=2000)) void pollProfile();
+    if(mode!=="steam" || drain || listeners.size) sense();
+    if(now<next && next-now<=10000) return;
+    next=now+10000;
+    if(mode==="steam") {notify();return}
     if(!valid()) {
       if(hook) {hook();hook=null;restart()}
-      if(store!==steam.SystemPowerStore || compatible(store)) apply(true);
+      if(store!==steam.SystemPowerStore || compatible(store)) apply();
       notify();return;
     }
     if(!state) return;
-    const ac=store.m_eACState, now=Date.now();
-    if(!store.m_bHasBattery || ![1,2,3].includes(ac)) {
+    const ac=store.m_eACState;
+    if(!store?.m_bHasBattery || ![1,2,3].includes(ac)) {
       if(prev) restart();
       notify();return;
     }
@@ -61,7 +115,7 @@ export function track() {
     if(before!==state.plugs || now-lastWrite>=60000) save();
     notify();
   }
-  apply(wanted);
+  apply();
   async function init() {
     try {
       const id=version(await steam.SteamClient.System.GetSystemInfo());
@@ -69,24 +123,29 @@ export function track() {
       let saved;
       try {saved=JSON.parse(localStorage.getItem(key) || "null")} catch {}
       const restored=restore(saved,id,Date.now());state=restored;
-      if(pending || !wanted || (store && !valid())) state=fresh(id,Date.now(),restored.total+pending);
+      if(pending || mode==="steam" || (store && !valid())) state=fresh(id,Date.now(),restored.total+pending);
       save();tick();notify();
     } catch {failed=true;notify()}
   }
   void init();
-  const timer=window.setInterval(tick,10000);
+  const timer=window.setInterval(tick,1000);
   return {
     subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}},
-    active:valid,
+    mode:()=>mode, profileName, refreshLanguage, pollProfile,
     available:()=>valid() || compatible(steam.SystemPowerStore),
-    change(on:boolean){
-      if(typeof on!=="boolean") return;
-      try {localStorage.setItem(pref,on?"on":"off")} catch {failed=true}
-      apply(on);restart();tick();notify();
+    change(m:Mode){
+      if(!["steam","silent","banner"].includes(m) || m===mode) return;
+      const toggle=m==="steam" || mode==="steam";mode=m;
+      if(toggle) {apply();restart()} else save();
+      next=0;tick();notify();
     },
-    text(t:typeof en){
+    drain:()=>drain, profileToast:()=>profileToast,
+    setDrain(on:boolean){if(typeof on==="boolean"){drain=on;save();sense();notify()}},
+    setProfile(on:boolean){if(typeof on==="boolean"){profileToast=on;save();void pollProfile();notify()}},
+    trend:()=>range ? range.join("% → ")+"%" : "",
+    text(t:T){
       if(!valid() && !compatible(steam.SystemPowerStore)) return t.incompatible;
-      if(!wanted) return t.paused;
+      if(mode==="steam") return t.paused;
       if(!valid() || failed) return t.unavailable;
       if(!state || !prev || !store.m_bHasBattery || ![1,2,3].includes(store.m_eACState)) return t.waiting;
       return describe(state,Date.now(),t);

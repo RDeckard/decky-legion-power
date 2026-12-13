@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const {name}=JSON.parse(readFileSync("plugin.json","utf8"));
 const shims={
   "@decky/manifest":"export default "+JSON.stringify({name}),
-  "@decky/ui":"export const {PanelSection,PanelSectionRow,ToggleField}=DFL",
+  "@decky/ui":"export const {PanelSection,PanelSectionRow,ToggleField,DropdownItem,ButtonItem,Router,Navigation,showModal,ConfirmModal}=DFL",
   "react":"export const {useEffect,useState}=SP_REACT",
   "react/jsx-runtime":"export const {jsx,jsxs}=SP_JSX"
 };

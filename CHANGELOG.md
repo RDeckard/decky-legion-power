@@ -1,5 +1,26 @@
 # Changes
 
+## 0.6.2 — 2026-12-13
+
+First stable release. Includes the 0.6.0 and 0.6.1 changes below.
+
+- Full adds a **Temporary Quiet profile** option, enabled by default, to the display-off download dialog. The user-level helper temporarily selects the Lenovo Quiet preset on the 83N6. It respects manual changes and leaves Custom and Quiet untouched.
+- The helper checks profile restoration before acknowledging a normal finish. Sleep requires that acknowledgement. The backend accepts one optional boolean at session start. No new root permissions.
+- Added translations and regression tests for profile changes, restoration failures and lost connections.
+
+## 0.6.1 — Local test build
+
+- Full tracks local queued downloads through installation and verification. Sessions default to running until completion, then requesting Steam sleep after 60 seconds.
+- Added optional time limits of 30 minutes and 1, 2 or 4 hours. Expiration restores the display. A separate setting restores the display on completion instead of requesting sleep.
+- Full hides the profile and display controls on other models. Filter uses a generic power alerts heading. Compatibility with other devices remains unverified.
+
+## 0.6.0 — Local test build
+
+- Added one silent banner per observed connection and an independent sustained-drain warning. Retained existing Steam and silent modes.
+- Full can show the current Lenovo profile and notify on confirmed changes.
+- Full can turn off the active Gamescope display during a supervised AC download. The user starts each timed session explicitly.
+- Updated all eleven locales.
+
 ## 0.5.0 — Pre-release
 
 - Added German, Spanish, Italian, Japanese, Korean, European and Brazilian Portuguese, and simplified and traditional Chinese in both editions.

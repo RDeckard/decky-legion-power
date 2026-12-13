@@ -1,9 +1,10 @@
 import {callable, definePlugin, useQuickAccessVisible} from "@decky/api";
-import {PanelSection, PanelSectionRow, ToggleField} from "@decky/ui";
+import {PanelSection, PanelSectionRow, ToggleField, ButtonItem, DropdownItem} from "@decky/ui";
 import {useEffect, useState} from "react";
 import {track} from "./tracker";
 
-import {messages, resolveMessages} from "./language";
+import {screenController} from "./screen";
+import {messages} from "./language";
 
 declare const WITH_CHARGE:boolean;
 
@@ -12,7 +13,8 @@ const getCharge = WITH_CHARGE ? callable<[],Charge>("charge_status") : null;
 const setLimit = WITH_CHARGE ? callable<[boolean],boolean>("set_limit") : null;
 
 export default definePlugin(() => {
-  const tracker=track();
+  const tracker=track(WITH_CHARGE ? callable<[],string|null>("power_profile") : null);
+  const screens=WITH_CHARGE ? screenController(callable<[string,boolean?],boolean>("display_session")) : null;
   function Panel() {
     const visible = useQuickAccessVisible();
     const [, refresh] = useState(0);
@@ -23,9 +25,11 @@ export default definePlugin(() => {
     const [error,setError]=useState<"failed"|"rejected"|null>(null);
     useEffect(()=>{
       let active=true;
-      resolveMessages((window as any).SteamClient,window.navigator?.language)
+      if(visible) void tracker.pollProfile();
+      const timer=visible && WITH_CHARGE ? window.setInterval(()=>{if(!tracker.profileToast()) void tracker.pollProfile()},2500) : undefined;
+      tracker.refreshLanguage()
         .then(value=>{if(active) setMessages(value)});
-      return ()=>{active=false};
+      return ()=>{active=false;clearInterval(timer)};
     },[visible]);
     useEffect(()=>{
       if(!getCharge || !visible || busy) return;
@@ -52,12 +56,22 @@ export default definePlugin(() => {
       } finally {setBusy(false)}
     }
     const detail=charge.status==="ok" ? (error?t[error]:charge.enabled?t.on:t.off) : t[charge.status];
-    return <PanelSection title="Legion Go S">
-      <PanelSectionRow><ToggleField label={t.mute} disabled={!tracker.available()}
-        description={tracker.text(t)} checked={tracker.active()} onChange={tracker.change}/></PanelSectionRow>
+    const otherModel=charge.status==="model";
+    return <PanelSection title={!WITH_CHARGE || otherModel ? t.alerts : "Legion Go S"}>
+      <PanelSectionRow><DropdownItem label={t.slow} disabled={!tracker.available()} layout="below"
+        description={tracker.text(t)} selectedOption={tracker.mode()}
+        rgOptions={[{data:"steam",label:t.steam},{data:"banner",label:t.banner},{data:"silent",label:t.silent}]}
+        onChange={o=>tracker.change(o.data)}/></PanelSectionRow>
+      <PanelSectionRow><ToggleField label={t.drain} description={<span>{t.drainInfo}{tracker.trend() && <span style={{display:"block"}}>{tracker.trend()}</span>}</span>}
+        checked={tracker.drain()} onChange={tracker.setDrain}/></PanelSectionRow>
       {WITH_CHARGE && <PanelSectionRow><ToggleField label={t.limit}
         description={busy?t.checking:detail}
         disabled={disabled} checked={charge.enabled===true} onChange={change}/></PanelSectionRow>}
+      {WITH_CHARGE && !otherModel && <PanelSectionRow><ToggleField label={t.profileToast}
+        description={tracker.profileName(t)+" · Legion R + Y"} checked={tracker.profileToast()}
+        onChange={tracker.setProfile}/></PanelSectionRow>}
+      {screens && !otherModel && <PanelSectionRow><ButtonItem layout="below" label={t.downloads}
+        disabled={charge.status==="checking" || charge.status==="missing"} onClick={()=>screens.open(t)}>{t.screen}</ButtonItem></PanelSectionRow>}
     </PanelSection>
   }
   return {
@@ -65,6 +79,6 @@ export default definePlugin(() => {
     icon:<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor">
       <rect x="1" y="6" width="19" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="2"/>
       <path d="M22 10h2v4h-2zM11 7l-5 6h4l-1 4 6-7h-4z"/></svg>,
-    content:<Panel/>, onDismount:tracker.close
+    content:<Panel/>, onDismount(){screens?.close();tracker.close()}
   };
 });

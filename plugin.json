@@ -7,6 +7,6 @@
     "tags": [
       "battery"
     ],
-    "description": "Slow charger dialog filter and local tracking for Legion Go S."
+    "description": "Slow charger alerts, local counters and battery drain warnings for Legion Go S."
   }
 }

@@ -24,7 +24,7 @@ LICENSE THIRD_PARTY.md licenses/LGPL-2.1.txt docs/BUILD.md docs/images/full-en.p
 README.md README.fr.md CHANGELOG.md SECURITY.md
 main.py package.py build.mjs package.json plugin.json pnpm-lock.yaml tsconfig.json
 test.mjs test.py src/filter.js src/index.tsx src/language.js src/observation.js
-src/tracker.ts src/locales/en.js src/locales/fr.js src/locales/de.js src/locales/es.js
+src/tracker.ts src/signals.js src/downloads.js src/screen.tsx display.py src/locales/en.js src/locales/fr.js src/locales/de.js src/locales/es.js
 src/locales/it.js src/locales/pt.js src/locales/pt-BR.js src/locales/ja.js
 src/locales/ko.js src/locales/zh-Hans.js src/locales/zh-Hant.js
 vendor/decky-api/LICENSE vendor/decky-api/README.md vendor/decky-api/package.json
@@ -41,7 +41,7 @@ for edition in ["Filter", "Full"]:
     meta = dict(manifest)
     if full:
         meta["flags"] = ["root"]
-        meta["publish"] = {"tags": ["battery"], "description": "Slow charger filter and Lenovo 83N6 conservation switch (root)."}
+        meta["publish"] = {"tags": ["battery"], "description": "Charger alerts, conservation, profiles and display-off downloads on Lenovo 83N6 (root)."}
     files = {
         "plugin.json": json.dumps(meta, indent=2).encode(),
         "package.json": json.dumps({k: pkg[k] for k in ("name", "version", "type", "private", "license", "author")}).encode(),
@@ -53,15 +53,17 @@ for edition in ["Filter", "Full"]:
     }
     if full:
         files["main.py"] = Path("main.py").read_bytes()
+        files["display.py"] = Path("display.py").read_bytes()
     target = out / f"LegionPower-{edition}-{version}.zip"
     with ZipFile(target, "w") as archive:
         for name, data in files.items():
             put(archive, "LegionPower/" + name, data)
     with ZipFile(target) as archive:
         assert archive.testzip() is None
+        assert ("LegionPower/display.py" in archive.namelist()) == full
         assert ("LegionPower/main.py" in archive.namelist()) == full
         assert json.loads(archive.read("LegionPower/plugin.json"))["flags"] == (["root"] if full else [])
-        for method in (b'"set_limit"', b'"charge_status"'):
+        for method in (b'"set_limit"', b'"charge_status"', b'"display_session"', b'"power_profile"'):
             assert (method in archive.read("LegionPower/dist/index.js")) == full
     sums.append(hashlib.sha256(target.read_bytes()).hexdigest() + "  " + target.name)
 (out / "SHA256SUMS").write_text("\n".join(sums)+"\n")

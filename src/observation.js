@@ -36,7 +36,7 @@ export function ready(s,now) {
 }
 export function describe(s,now,t=en) {
   if (ready(s,now)) return t.ready;
-  const count=s.total===1?t.single:t.multiple.replace("{n}",String(s.total));
+  const count=s.total===0?t.zero:s.total===1?t.single:t.multiple.replace("{n}",String(s.total));
   return count+" "+t.progress.replace("{days}",String(Math.floor((now-s.since)/DAY)))
     .replace("{plugs}",String(s.plugs)).replace("{hours}",String(Math.floor(s.ms/HOUR)));
 }
