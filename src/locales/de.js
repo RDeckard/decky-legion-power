@@ -1,0 +1,20 @@
+export default {
+  mute: "„Langsames Ladegerät“ ausblenden",
+  limit: "Ladung auf 80 % begrenzen",
+  checking: "Wird geprüft…",
+  on: "Akkuschonmodus aktiv.",
+  off: "Aufladen bis 100 % möglich.",
+  rejected: "Die Firmware hat die Änderung abgelehnt.",
+  failed: "Ladelimit konnte nicht geändert werden. Prüfe die KDE-Einstellungen.",
+  model: "Das Ladelimit erfordert einen Lenovo Legion Go S 83N6.",
+  readonly: "Die Lenovo-Einstellung ist schreibgeschützt.",
+  missing: "Lenovo-Ladesteuerung nicht verfügbar.",
+  paused: "Filter aus. Der Akku kann sich auch bei ausgeblendeter Warnung entladen.",
+  incompatible: "Steam-Warnung fehlt oder wurde bereits geändert. Erfassung pausiert.",
+  unavailable: "Erfassung nicht verfügbar. Keine Empfehlung.",
+  waiting: "Warten auf Energiedaten von Steam…",
+  ready: "Keine Warnung seit mindestens 14 Tagen, 15 Anschlüssen und 20 Std. am Netz. Schalte den Filter probeweise aus.",
+  single: "1 Warnung in dieser Version ausgeblendet.",
+  multiple: "{n} Warnungen in dieser Version ausgeblendet.",
+  progress: "Ohne Warnung · {days}/14 Tage · {plugs}/15 Mal angeschlossen · {hours}/20 Std. am Netz"
+};

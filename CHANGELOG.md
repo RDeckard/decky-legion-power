@@ -1,5 +1,11 @@
 # Changes
 
+## 0.5.0 — Unreleased
+
+- Added German, Spanish, Italian, Japanese, Korean, European and Brazilian Portuguese, and simplified and traditional Chinese in both editions.
+- Added Steam language aliases, regional locale handling and translation checks.
+- Added English and French screenshots of the Full panel on a Legion Go S.
+
 ## 0.4.0 — Pre-release
 
 - Added a Filter package with no Python backend and an optional Full package for Lenovo conservation mode.

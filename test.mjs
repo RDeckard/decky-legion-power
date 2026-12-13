@@ -102,7 +102,7 @@ test('Steam language takes priority, English fallback, translations match',async
  const client=lang=>({Settings:{GetCurrentLanguage:async()=>lang}});
  assert.equal(await resolveMessages(client('french'),'en-US'),fr);
  assert.equal(await resolveMessages(client('english'),'fr-FR'),en);
- assert.equal(await resolveMessages(client('german'),'fr-FR'),en);
+ assert.equal(await resolveMessages(client('german'),'fr-FR'),messages('de'));
  assert.equal(await resolveMessages(null,'fr_CA'),fr);
  assert.equal(await resolveMessages({Settings:{GetCurrentLanguage(){throw Error()}}},undefined),en);
  assert.equal(messages('FR-fr'),fr);
@@ -182,4 +182,35 @@ test('filter-only panel makes no backend calls',async()=>{
  for(const effect of effects)effect();
  assert.deepEqual(calls,[]);
  plugin.onDismount();
+});
+test('Steam names, browser locales and all translated placeholders',async()=>{
+ const cases={
+   en:['english','en-US','unlisted','constructor'],
+   fr:['french','fr-FR','fr_CA'],
+   es:['spanish','latam','es-419','es-MX'],
+   de:['german','de-DE'],it:['italian','it-IT'],
+   pt:['portuguese','pt-PT'],'pt-BR':['brazilian','pt_BR'],
+   ja:['japanese','ja-JP'],ko:['koreana','ko-KR'],
+   'zh-Hans':['schinese','zh-CN','zh-SG','zh-Hans-TW'],
+   'zh-Hant':['tchinese','zh-TW','zh-HK','zh-Hant']
+ };
+ for(const [name,aliases] of Object.entries(cases)){
+   const t=(await import('./src/locales/'+name+'.js')).default;
+   for(const lang of aliases){
+     assert.equal(await resolveMessages({Settings:{GetCurrentLanguage:async()=>lang}},'en'),t,lang);
+     assert.equal(await resolveMessages(null,lang),t,lang);
+   }
+   assert.deepEqual(Object.keys(t).sort(),Object.keys(en).sort());
+   const params=s=>(s.match(/\{\w+\}/g)??[]).sort();
+   for(const key in en){
+     assert.ok(t[key].trim().length>0);
+     assert.deepEqual(params(t[key]),params(en[key]),name+' '+key);
+   }
+   for(const total of [0,1,7]){
+     const text=describe({...fresh('v',0,total),plugs:3,ms:7200000},day,t);
+     assert.doesNotMatch(text,/[{}]|undefined/);
+     assert.ok(text.includes('3/15') && text.includes('2/20'));
+   }
+   assert.equal(describe({...fresh('v',0),plugs:15,ms:72000000},14*day,t),t.ready);
+ }
 });

@@ -8,12 +8,16 @@ Legion Power permet de masquer la fenêtre **Chargeur lent** qui interrompt parf
 
 > Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
 
+<img src="docs/images/full-fr.png" width="360" alt="Legion Power Full dans Decky avec le filtre Chargeur lent et la limite à 80 % activés">
+
+**Langues de la 0.5.0** · Français, anglais, allemand, espagnol, italien, portugais (Portugal et Brésil), japonais, coréen et chinois (simplifié et traditionnel). [Compile la 0.5.0](docs/BUILD.md) pour profiter des 11 variantes. Les ZIP de la 0.4.0 proposent le français et l’anglais.
+
 ## Choisir une édition
 
 - **Filter** est le choix recommandé pour masquer les interruptions. Le filtre et les compteurs fonctionnent sans module Python ni demande de droits root par le plugin.
 - **Full** ajoute le bouton de conservation à 80 % sur le **LENOVO 83N6**. Son module Python fonctionne avec les droits root pendant toute la durée de son chargement. Il lit le mode existant et demande un changement uniquement lorsque tu actionnes le bouton.
 
-La version précédente a été chargée sur le Legion Go S 83N6 sous SteamOS 3.9.8 et Decky 3.3.1. Les deux éditions 0.4.0 ont passé les tests automatisés. Une version locale Full 0.4.0 a été chargée sur cette console, filtre actif et plafond détecté. Les deux archives reconstruites restent à tester en conditions réelles. Les autres variantes et le Steam Deck ne sont pas validés.
+Nous avons testé les deux ZIP publics de la 0.4.0 sur un Legion Go S 83N6 sous SteamOS 3.9.8 avec Decky 3.3.1. Nous avons déclenché l’alerte pour vérifier le filtre et contrôlé le réglage de conservation dans le système après chaque bascule. La capture montre Full 0.4.0. Les autres variantes et le Steam Deck ne sont pas validés.
 
 ## Installer et tester
 

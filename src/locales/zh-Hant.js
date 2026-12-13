@@ -1,0 +1,20 @@
+export default {
+  mute: "隱藏「慢速充電器」警告",
+  limit: "將充電上限設為 80%",
+  checking: "檢查中…",
+  on: "已開啟電池保養模式。",
+  off: "可充電至 100%。",
+  rejected: "韌體未套用變更。",
+  failed: "無法變更充電上限。請檢查 KDE 設定。",
+  model: "僅 Lenovo Legion Go S 83N6 支援此充電上限設定。",
+  readonly: "Lenovo 充電設定為唯讀。",
+  missing: "無法使用 Lenovo 充電控制。",
+  paused: "篩選功能已關閉。隱藏警告無法防止電池放電。",
+  incompatible: "Steam 警告無法使用或已變更，已暫停記錄。",
+  unavailable: "無法記錄，暫無建議。",
+  waiting: "正在等候 Steam 電源資訊…",
+  ready: "至少 14 天內已接上電源 15 次、外接供電 20 小時，期間未出現警告。可以試著關閉篩選功能。",
+  single: "此版本已隱藏 1 次警告。",
+  multiple: "此版本已隱藏 {n} 次警告。",
+  progress: "無警告 · {days}/14 天 · 接上電源 {plugs}/15 次 · 外接供電 {hours}/20 小時"
+};

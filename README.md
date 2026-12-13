@@ -8,6 +8,10 @@ A small Decky plugin for people whose game keeps getting interrupted by Steam’
 
 > A weak charger can still drain the battery during play. Check the power source first. Leave the warning visible if the charge level is falling or the cause is unclear. The plugin cannot change USB-C power delivery.
 
+<img src="docs/images/full-en.png" width="360" alt="Legion Power Full in Decky with the Slow Charger filter and 80% charge limit enabled">
+
+**Languages in 0.5.0** · English, French, German, Spanish, Italian, Portuguese (Portugal and Brazil), Japanese, Korean and Chinese (simplified and traditional). [Build 0.5.0 from source](docs/BUILD.md) for all 11 locales. The 0.4.0 download supports English and French.
+
 ## Which ZIP should I use?
 
 | Edition | What appears in Decky | Plugin permissions |
@@ -19,14 +23,14 @@ Choose **Filter** if you only want fewer interruptions. Both packages have the s
 
 ### Compatibility
 
-The previous build loaded on a Legion Go S 83N6 running SteamOS 3.9.8 and Decky Loader 3.3.1. A local Full 0.4.0 build loaded on this device with the filter active and the 80% limit detected. The source-built packages below still need end-to-end testing on hardware. Other Legion variants and Steam Deck are unverified. A Steam update may change the internal dialog or power status API.
+Both public 0.4.0 ZIPs were tested on a Legion Go S 83N6 running SteamOS 3.9.8 and Decky Loader 3.3.1. We checked dialog suppression with a controlled trigger and verified the Lenovo switch against the firmware setting. The screenshot shows Full 0.4.0. Other Legion variants and Steam Deck are unverified. A Steam update may change the internal dialog or power status API.
 
-## Install from a trusted local build
+## Installation
 
 1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.4.0). GitHub’s automatic source ZIP cannot be installed directly.
 2. Copy one versioned ZIP to the handheld. Check its hash against the trusted SHA256SUMS file. When changing editions, uninstall the previous edition first to avoid leaving a backend behind.
 3. Enable developer mode in Decky settings. Open **Developer → Install from ZIP**, select the file and review the prompt.
-4. Open **… → Decky → Legion Power**. The UI follows Steam’s language, with English and French available.
+4. Open **… → Decky → Legion Power**. The UI follows Steam’s language, with English as the fallback.
 
 ## During play
 

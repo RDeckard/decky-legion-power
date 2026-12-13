@@ -1,0 +1,20 @@
+export default {
+  mute: "隐藏“慢速充电器”提示",
+  limit: "将充电上限设为 80%",
+  checking: "正在检查…",
+  on: "已开启电池养护模式。",
+  off: "可充电至 100%。",
+  rejected: "固件未应用更改。",
+  failed: "无法更改充电上限。请检查 KDE 设置。",
+  model: "仅 Lenovo Legion Go S 83N6 支持此充电上限设置。",
+  readonly: "联想充电设置为只读。",
+  missing: "联想充电控制不可用。",
+  paused: "过滤器已关闭。隐藏提示并不能阻止电池放电。",
+  incompatible: "Steam 提示不可用或已被修改，记录已暂停。",
+  unavailable: "无法记录，暂无建议。",
+  waiting: "正在等待 Steam 电源信息…",
+  ready: "至少 14 天内已接通电源 15 次、外接供电 20 小时，期间未出现警告。可以尝试关闭过滤器。",
+  single: "此版本已隐藏 1 次提示。",
+  multiple: "此版本已隐藏 {n} 次提示。",
+  progress: "无警告 · {days}/14 天 · 接通电源 {plugs}/15 次 · 外接供电 {hours}/20 小时"
+};

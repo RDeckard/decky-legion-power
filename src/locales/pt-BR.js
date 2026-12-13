@@ -1,0 +1,20 @@
+export default {
+  mute: "Ocultar “Carregador lento”",
+  limit: "Limitar a carga a 80%",
+  checking: "Verificando…",
+  on: "Modo de conservação ativo.",
+  off: "A bateria pode carregar até 100%.",
+  rejected: "O firmware não aplicou a alteração.",
+  failed: "Não foi possível alterar o limite. Confira as configurações do KDE.",
+  model: "O limite requer um Lenovo Legion Go S 83N6.",
+  readonly: "A configuração da Lenovo é somente leitura.",
+  missing: "Controle de carga da Lenovo indisponível.",
+  paused: "Filtro desativado. Ocultar o aviso não impede que a bateria descarregue.",
+  incompatible: "Aviso do Steam indisponível ou já alterado. Monitoramento pausado.",
+  unavailable: "Monitoramento indisponível. Sem recomendação.",
+  waiting: "Aguardando dados de energia do Steam…",
+  ready: "Nenhum aviso por pelo menos 14 dias, 15 conexões e 20 h na tomada. Experimente desativar o filtro.",
+  single: "1 aviso ocultado nesta versão.",
+  multiple: "{n} avisos ocultados nesta versão.",
+  progress: "Sem avisos · {days}/14 dias · {plugs}/15 conexões · {hours}/20 h na tomada"
+};
