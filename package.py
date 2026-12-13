@@ -20,7 +20,7 @@ def put(archive, name, data):
 # Keep the sources inert, separate from Decky's executable plugin files.
 # Only include reviewed build inputs, never a recursive checkout or local metadata.
 inputs = """
-LICENSE THIRD_PARTY.md licenses/LGPL-2.1.txt docs/BUILD.md docs/images/full-en.png docs/images/full-fr.png
+LICENSE THIRD_PARTY.md licenses/LGPL-2.1.txt docs/BUILD.md docs/images/full-en.png
 README.md README.fr.md CHANGELOG.md SECURITY.md
 main.py package.py build.mjs package.json plugin.json pnpm-lock.yaml tsconfig.json
 test.mjs test.py src/filter.js src/index.tsx src/language.js src/observation.js

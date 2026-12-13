@@ -4,7 +4,7 @@
 
 - Added German, Spanish, Italian, Japanese, Korean, European and Brazilian Portuguese, and simplified and traditional Chinese in both editions.
 - Added Steam language aliases, regional locale handling and translation checks.
-- Added English and French screenshots of the Full panel on a Legion Go S.
+- Added an English screenshot of the Full panel and the list of supported languages to both guides.
 
 ## 0.4.0 — Pre-release
 

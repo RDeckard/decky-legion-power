@@ -8,7 +8,7 @@ Legion Power permet de masquer la fenêtre **Chargeur lent** qui interrompt parf
 
 > Masquer la fenêtre ne change pas la puissance reçue. Si la batterie se vide en jeu ou que tu as un doute sur l’alimentation, garde l’alerte visible et vérifie le chargeur, le câble et le dock.
 
-<img src="docs/images/full-fr.png" width="360" alt="Legion Power Full dans Decky avec le filtre Chargeur lent et la limite à 80 % activés">
+<img src="docs/images/full-en.png" width="360" alt="Legion Power Full en anglais dans Decky avec le filtre Chargeur lent et la limite à 80 % activés">
 
 **Langues de la 0.5.0** · Français, anglais, allemand, espagnol, italien, portugais (Portugal et Brésil), japonais, coréen et chinois (simplifié et traditionnel). Les deux ZIP incluent les 11 variantes.
 
