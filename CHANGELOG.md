@@ -1,6 +1,6 @@
 # Changes
 
-## 0.4.0 — Unreleased
+## 0.4.0 — Pre-release
 
 - Added a Filter package with no Python backend and an optional Full package for Lenovo conservation mode.
 - New installs leave Steam warnings visible until explicitly enabled. Previous preferences are retained.
