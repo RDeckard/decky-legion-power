@@ -4,7 +4,7 @@
 
 J’ai créé Legion Power pour le **Lenovo Legion Go S sous SteamOS**. Ce plugin Decky permet de masquer la fenêtre **Chargeur lent** qui interrompt parfois les jeux. Il compte les alertes masquées et te propose de réessayer sans filtre quand elles semblent avoir disparu.
 
-**Compatibilité** · Je peux uniquement tester le plugin sur mon Legion Go S (83N6). Je ne sais pas s’il fonctionne sur les autres modèles de Legion Go.
+**Compatibilité** · Plugin testé sur le Legion Go S (83N6) sous SteamOS. La compatibilité avec les autres modèles de Legion Go reste à vérifier.
 
 **[Télécharger la préversion 0.5.0](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0)** · Choisis Filter ou Full. Ce plugin indépendant a été développé avec l’aide de l’IA. Il n’a pas été validé par le catalogue Decky, Valve ou Lenovo.
 
@@ -38,7 +38,7 @@ Le mode de conservation Lenovo reste en place. Ajuste-le si besoin avant de reti
 
 ## Des idées pour le Legion Go S ?
 
-J’adore mon Go S et je serais ravi d’ajouter d’autres fonctionnalités au plugin. [Propose une amélioration sur GitHub](https://github.com/RDeckard/decky-legion-power/issues/new) en précisant quand elle te serait utile.
+J’adore le Legion Go S et je serais ravi d’ajouter d’autres fonctionnalités au plugin. [Propose une amélioration sur GitHub](https://github.com/RDeckard/decky-legion-power/issues/new) en précisant quand elle te serait utile.
 
 ## Licence
 

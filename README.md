@@ -4,7 +4,7 @@
 
 I built Legion Power for the **Lenovo Legion Go S running SteamOS**. This Decky plugin lets you hide the **Slow Charger** popup, count how often Steam tries to show it and see when it might be worth turning the filter off.
 
-**Device support** · I can only test on my Legion Go S (83N6). Compatibility with other Legion Go models is unknown.
+**Device support** · Tested on the Legion Go S (83N6) running SteamOS. Compatibility with other Legion Go models is unknown.
 
 **[Download the 0.5.0 pre-release](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
 
@@ -48,7 +48,7 @@ If you want to change the charge limit, do so before removing Full. Uninstall th
 
 ## Ideas for the Legion Go S
 
-I love my Go S and I’d be happy to add more features. [Suggest an improvement on GitHub](https://github.com/RDeckard/decky-legion-power/issues/new) and tell me when it would come in handy.
+I love the Legion Go S and I’d be happy to add more features. [Suggest an improvement on GitHub](https://github.com/RDeckard/decky-legion-power/issues/new) and tell me when it would come in handy.
 
 ## License
 
