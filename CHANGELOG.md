@@ -1,5 +1,12 @@
 # Changes
 
+## 0.6.3 — 2026-12-13
+
+- Both editions explain each setting in all 11 locales. The Slow Charger menu now distinguishes hiding the alert from selecting the Quiet performance profile.
+- Alert history moves the counters into a separate view with three labeled progress bars and guidance on when to try the Steam dialog again.
+- Full explains the effects of the time limit, completion action and temporary Quiet profile beside each control. Configure opens the options before turning off the display.
+- Existing preferences, history, permissions and power behavior are unchanged.
+
 ## 0.6.2 — 2026-12-13
 
 First stable release. Includes the 0.6.0 and 0.6.1 changes below.

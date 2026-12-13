@@ -31,12 +31,19 @@ export function sample(s,prev,ac,now,mono) {
   }
   return cur;
 }
+const goals={days:14,plugs:15,hours:20};
 export function ready(s,now) {
-  return now-s.since>=14*DAY && s.plugs>=15 && s.ms>=20*HOUR;
+  return now-s.since>=goals.days*DAY && s.plugs>=goals.plugs && s.ms>=goals.hours*HOUR;
 }
 export function describe(s,now,t=en) {
-  if (ready(s,now)) return t.ready;
   const count=s.total===0?t.zero:s.total===1?t.single:t.multiple.replace("{n}",String(s.total));
-  return count+" "+t.progress.replace("{days}",String(Math.floor((now-s.since)/DAY)))
-    .replace("{plugs}",String(s.plugs)).replace("{hours}",String(Math.floor(s.ms/HOUR)));
+  return {
+    count,
+    suggestion:ready(s,now)?t.ready:t.historyWhy,
+    rows:[
+      {label:t.days,value:Math.floor((now-s.since)/DAY),target:goals.days},
+      {label:t.plugs,value:s.plugs,target:goals.plugs},
+      {label:t.hours,value:Math.floor(s.ms/HOUR),target:goals.hours}
+    ]
+  };
 }

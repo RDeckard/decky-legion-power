@@ -1,4 +1,4 @@
-# Building Legion Power 0.6.2
+# Building Legion Power 0.6.3
 
 Tested locally with Linux, Node 24.22.3, pnpm 11.25.0 and Python 3.14.4. Build as an ordinary user. No Steam installation or elevated privileges are needed.
 
@@ -24,6 +24,8 @@ The panel uses Steam’s language setting, then its browser locale if unavailabl
 The tracker reads Steam’s in-memory AC state once per second while active and samples AC counters and level at ten-second intervals. It credits transitions from unplugged to normal or slow AC. Normal-to-slow transitions never count as a new connection. Unknown states, initial samples and gaps longer than 25 seconds earn no AC time. Brief connections can be missed. The 14 days are calendar time, including days when the console is off. Clock changes and Steam API changes can affect the estimate. No direct battery sensor polling is involved.
 
 ## Expected behavior
+
+Each Slow Charger choice has its own explanation. Banner and Hide alert expose a read-only history dialog. Its three progress bars use the same thresholds as the recommendation. Changing a download option updates the hint for that control without starting a session.
 
 A banner needs an observed transition from disconnected or normal AC to slow AC. Only a sampled disconnect rearms it. Manual dialog requests still count toward the quiet period. The independent drain detector compares endpoints and the midpoint over five minutes on AC, using three-sample medians to reject outliers. It requires two points overall and at least 0.4 points per half. Interruptions reset the window. A sustained loss can be missed at slower rates.
 

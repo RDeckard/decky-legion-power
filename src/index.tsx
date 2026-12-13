@@ -1,5 +1,5 @@
 import {callable, definePlugin, useQuickAccessVisible} from "@decky/api";
-import {PanelSection, PanelSectionRow, ToggleField, ButtonItem, DropdownItem} from "@decky/ui";
+import {PanelSection, PanelSectionRow, ToggleField, ButtonItem, DropdownItem, ConfirmModal, Navigation, showModal} from "@decky/ui";
 import {useEffect, useState} from "react";
 import {track} from "./tracker";
 
@@ -15,6 +15,33 @@ const setLimit = WITH_CHARGE ? callable<[boolean],boolean>("set_limit") : null;
 export default definePlugin(() => {
   const tracker=track(WITH_CHARGE ? callable<[],string|null>("power_profile") : null);
   const screens=WITH_CHARGE ? screenController(callable<[string,boolean?],boolean>("display_session")) : null;
+  let historyDialog:ReturnType<typeof showModal>|undefined;
+  function showHistory(t:ReturnType<typeof messages>) {
+    const report=tracker.history(t);
+    if(!report || historyDialog) return;
+    Navigation.CloseSideMenus();
+    const modal=showModal(<ConfirmModal bAlertDialog strTitle={t.history} strDescription={
+      <div style={{lineHeight:1.35}}>
+        <div style={{fontWeight:600,marginBottom:6}}>{report.count}</div>
+        <div>{report.suggestion}</div>
+        <div style={{margin:"16px 0"}}>
+          {report.rows.map(({label,value,target})=>
+            <div key={label} style={{marginBottom:12}}>
+              <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:12}}>
+                <span>{label}</span>
+                <span style={{fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",fontWeight:600}}>{value} / {target}</span>
+              </div>
+              <div aria-hidden="true" style={{height:4,marginTop:5,background:"#ffffff24",borderRadius:3}}>
+                <div style={{background:"#66c0f4",height:"100%",borderRadius:3,width:Math.min(100,100*value/target)+"%"}}/>
+              </div>
+            </div>)}
+        </div>
+        <div>{t.historyReset}</div>
+      </div>
+    }/>);
+    historyDialog=modal;
+    void modal.ClosedPromise.then(()=>{if(historyDialog===modal) historyDialog=undefined});
+  }
   function Panel() {
     const visible = useQuickAccessVisible();
     const [, refresh] = useState(0);
@@ -57,21 +84,32 @@ export default definePlugin(() => {
     }
     const detail=charge.status==="ok" ? (error?t[error]:charge.enabled?t.on:t.off) : t[charge.status];
     const otherModel=charge.status==="model";
+    const history=tracker.hasHistory();
+    const trend=tracker.trend();
     return <PanelSection title={!WITH_CHARGE || otherModel ? t.alerts : "Legion Go S"}>
       <PanelSectionRow><DropdownItem label={t.slow} disabled={!tracker.available()} layout="below"
-        description={tracker.text(t)} selectedOption={tracker.mode()}
+        bottomSeparator={history?"none":"standard"} description={tracker.text(t)} selectedOption={tracker.mode()}
         rgOptions={[{data:"steam",label:t.steam},{data:"banner",label:t.banner},{data:"silent",label:t.silent}]}
         onChange={o=>tracker.change(o.data)}/></PanelSectionRow>
-      <PanelSectionRow><ToggleField label={t.drain} description={<span>{t.drainInfo}{tracker.trend() && <span style={{display:"block"}}>{tracker.trend()}</span>}</span>}
+      {history && <PanelSectionRow><ButtonItem layout="below" onClick={()=>showHistory(t)}>
+        {t.history}…
+      </ButtonItem></PanelSectionRow>}
+      <PanelSectionRow><ToggleField label={t.drain} description={<span>
+        {tracker.drain()?t.drainInfo:t.drainOff}
+        {trend && <span style={{display:"block"}}>{trend}</span>}
+      </span>}
         checked={tracker.drain()} onChange={tracker.setDrain}/></PanelSectionRow>
       {WITH_CHARGE && <PanelSectionRow><ToggleField label={t.limit}
         description={busy?t.checking:detail}
         disabled={disabled} checked={charge.enabled===true} onChange={change}/></PanelSectionRow>}
       {WITH_CHARGE && !otherModel && <PanelSectionRow><ToggleField label={t.profileToast}
-        description={tracker.profileName(t)+" · Legion R + Y"} checked={tracker.profileToast()}
+        description={<span>{tracker.profileToast()?t.profileHint:t.profileOff}
+          <span style={{display:"block"}}>{t.current.replace("{profile}",tracker.profileName(t))}</span>
+        </span>} checked={tracker.profileToast()}
         onChange={tracker.setProfile}/></PanelSectionRow>}
       {screens && !otherModel && <PanelSectionRow><ButtonItem layout="below" label={t.downloads}
-        disabled={charge.status==="checking" || charge.status==="missing"} onClick={()=>screens.open(t)}>{t.screen}</ButtonItem></PanelSectionRow>}
+        description={charge.status==="missing"?t.noSessionSupport:t.downloadHint}
+        disabled={charge.status==="checking" || charge.status==="missing"} onClick={()=>screens.open(t)}>{t.configure}</ButtonItem></PanelSectionRow>}
     </PanelSection>
   }
   return {
@@ -79,6 +117,6 @@ export default definePlugin(() => {
     icon:<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor">
       <rect x="1" y="6" width="19" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="2"/>
       <path d="M22 10h2v4h-2zM11 7l-5 6h4l-1 4 6-7h-4z"/></svg>,
-    content:<Panel/>, onDismount(){screens?.close();tracker.close()}
+    content:<Panel/>, onDismount(){historyDialog?.Close();screens?.close();tracker.close()}
   };
 });

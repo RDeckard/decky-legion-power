@@ -96,16 +96,16 @@ export function screenController(send:(action:string,eco?:boolean)=>Promise<bool
     return <ConfirmModal closeModal={closeModal} strTitle={t.downloads} bOKDisabled={!ready}
       strDescription={<div>{t[state]}
         <DropdownItem label={t.minutes} selectedOption={minutes}
+          description={minutes==="until"?t.untilHint:t.endHint}
           rgOptions={limits.map((data,i)=>({data,label:labels[i]}))}
           onChange={o=>setMinutes(o.data)}/>
         <DropdownItem label={t.after} selectedOption={after}
+          description={after==="sleep"?t.sleepHint:t.restoreHint}
           rgOptions={[{data:"sleep",label:t.sleep},{data:"display",label:t.restore}]}
           onChange={o=>setAfter(o.data)}/>
         <ToggleField label={t.eco} checked={eco} onChange={setEco}
-          description={eco?t.ecoHint:undefined}/>
-        <div style={{fontSize:"0.88em",marginTop:8}}>
-          {after==="sleep" && t.sleepHint+" "}{minutes!=="until" && t.endHint}
-        </div></div>}
+          description={eco?t.ecoHint:t.ecoOff}/>
+        </div>}
       strOKButtonText={t.screen.replace("…","")} onOK={start}/>;
   }
   return {

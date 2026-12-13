@@ -2,7 +2,7 @@ import en from "./locales/en.js";
 import {messages, resolveMessages} from "./language.js";
 import {compatible,suppress} from "./filter.js";
 import {monitor,observeProfile,profiles} from "./signals.js";
-import {fresh, version, restore, sample, blocked, describe} from "./observation.js";
+import {fresh, version, restore, sample, blocked, describe, ready} from "./observation.js";
 import {toaster} from "@decky/api";
 
 const pref="legion-power.mute.v1", key="legion-power.observation.v2";
@@ -19,6 +19,7 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
   let range:number[]|null=null, next=0;
   const power=monitor(), changed=observeProfile();
   const listeners=new Set<()=>void>();
+  const hasHistory=()=>!!state && valid() && !failed && mode!=="steam";
   const notify=()=>listeners.forEach(f=>f());
   function say(body:string) {
     if(disposed) return;
@@ -142,13 +143,19 @@ export function track(readProfile:(()=>Promise<string|null>)|null) {
     drain:()=>drain, profileToast:()=>profileToast,
     setDrain(on:boolean){if(typeof on==="boolean"){drain=on;save();sense();notify()}},
     setProfile(on:boolean){if(typeof on==="boolean"){profileToast=on;save();void pollProfile();notify()}},
-    trend:()=>range ? range.join("% → ")+"%" : "",
+    trend:()=>drain && range && range[0]!==range[1] ? range.join("% → ")+"%" : "",
+    hasHistory,
+    history(t:T){
+      return state && hasHistory() ? describe(state,Date.now(),t) : null;
+    },
     text(t:T){
       if(!valid() && !compatible(steam.SystemPowerStore)) return t.incompatible;
-      if(mode==="steam") return t.paused;
-      if(!valid() || failed) return t.unavailable;
-      if(!state || !prev || !store.m_bHasBattery || ![1,2,3].includes(store.m_eACState)) return t.waiting;
-      return describe(state,Date.now(),t);
+      if(mode==="steam") return t.steamHint;
+      const hint=mode==="banner"?t.bannerHint:t.silentHint;
+      if(!valid()) return t.incompatible;
+      if(failed) return hint+" "+t.unavailable;
+      if(!state || !prev || !store.m_bHasBattery || ![1,2,3].includes(store.m_eACState)) return hint+" "+t.waiting;
+      return ready(state,Date.now()) ? hint+" "+t.ready : hint;
     },
     close(){disposed=true;clearInterval(timer);save();hook?.();listeners.clear()}
   };

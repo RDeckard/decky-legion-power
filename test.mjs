@@ -30,7 +30,7 @@ test('all three thresholds required and reset on alert',()=>{
  assert.equal(ready({...s,ms:s.ms-1},14*day),false);
  assert.equal(ready({...s,plugs:14},14*day),false);
  assert.equal(ready(s,14*day),true);
- assert.match(describe(s,14*day),/turning the filter off/);
+ assert.match(describe(s,14*day).suggestion,/turning the filter off/);
  const n=blocked(s,14*day);
  assert.deepEqual(n,fresh('a',14*day,1));
  assert.equal(ready(n,15*day),false);
@@ -62,6 +62,23 @@ test('count interception, detect removal and changed Steam routing',()=>{
  assert.equal(undo.valid(),false);undo();
  assert.equal(suppress(store),null);
 });
+function words(node) {
+ if(Array.isArray(node))return node.map(words).join("");
+ if(typeof node==="string" || typeof node==="number")return String(node);
+ if(!node?.props)return "";
+ return words(node.props.children);
+}
+function historyFrom(row) {
+ let modal,closed=false;
+ DFL._show=x=>{
+   modal=x;
+   return {ClosedPromise:Promise.resolve(),Close(){closed=true}};
+ };
+ row.onClick();
+ assert.equal(modal.props.bAlertDialog,true);
+ assert.equal(closed,false);
+ return words(modal.props.strDescription);
+}
 test('installed bundle lifecycle, counter and preference',async()=>{
  const mem=new Map();
  class Store {
@@ -76,7 +93,7 @@ test('installed bundle lifecycle, counter and preference',async()=>{
    connect:()=>({_version:2,callable:()=>async()=>null,useQuickAccessVisible:()=>true})}};
  globalThis.SP_JSX={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
  globalThis.SP_REACT={useState:x=>[x,()=>{}],useEffect:()=>{}};
- globalThis.DFL={};
+ globalThis.DFL={showModal:(...a)=>DFL._show(...a),Navigation:{CloseSideMenus(){}}};
  const start=(await import('./dist/index.js?lifecycle')).default;
  let plugin=start();
  await Promise.resolve();
@@ -87,10 +104,14 @@ test('installed bundle lifecycle, counter and preference',async()=>{
  plugin=start();
  await Promise.resolve();
  const field=()=>plugin.content.type().props.children[0].props.children.props;
- assert.match(field().description,/1 dialog hidden/);
+ assert.equal(field().description,en.bannerHint);
+ const button=plugin.content.type().props.children[1].props.children.props;
+ assert.match(historyFrom(button),/1 dialog hidden/);
  assert.equal(field().selectedOption,"banner");
  field().onChange({data:"steam"});
  assert.equal(field().selectedOption,"steam");
+ assert.equal(field().description,en.steamHint);
+ assert.equal(plugin.content.type().props.children[1],false);
  plugin.onDismount();
  plugin=start(); await Promise.resolve();
  assert.equal(field().selectedOption,"steam");
@@ -114,8 +135,8 @@ test('Steam language takes priority, English fallback, translations match',async
    assert.ok(fr[key].length);
  }
  const s=fresh('build',0,2);
- assert.match(describe(s,day,fr),/2 fenêtres masquées/);
- assert.match(describe({...s,plugs:15,ms:72000000},14*day,fr),/désactiver/);
+ assert.match(describe(s,day,fr).count,/2 fenêtres masquées/);
+ assert.match(describe({...s,plugs:15,ms:72000000},14*day,fr).suggestion,/désactiver/);
 });
 test('frozen store, conflicting callback, unavailable dialog',()=>{
  class Store {ShowConnectedSlowDetails(){} OnBatteryStateChanged(){this.ShowConnectedSlowDetails()}}
@@ -153,12 +174,22 @@ test('built panel resolves Steam language and retains v2 history',async()=>{
  render();
  effects[1]();
  await new Promise(r=>setImmediate(r));
- const [filter,drain,battery,profile,screen]=render();
+ const [filter,history,drain,battery,profile,screen]=render();
  assert.equal(profile.label,fr.profileToast); assert.equal(screen.label,fr.downloads); assert.equal(drain.label,fr.drain);
  assert.equal(filter.label,fr.slow);
  assert.equal(battery.label,fr.limit);
- assert.match(filter.description,/3 fenêtres masquées/);
- assert.match(filter.description,/4\/15/);
+ assert.equal(filter.description,fr.silentHint);
+ assert.doesNotMatch(filter.description,/4\/15/);
+ assert.match(words(history.children),/Suivi des alertes/);
+ const report=historyFrom(history);
+ assert.match(report,/3 fenêtres masquées/);
+ assert.match(report,/Branchements observés4 \/ 15/);
+ assert.ok(report.includes(fr.historyWhy) && report.includes(fr.historyReset));
+ assert.equal(words(drain.description),fr.drainOff);
+ assert.ok(words(profile.description).includes(fr.profileOff));
+ assert.equal(screen.description,fr.downloadHint);
+ assert.equal(screen.children,fr.configure);
+ assert.ok(!words(profile.description).includes("{profile}"));
  assert.equal(filter.selectedOption,"silent");
  assert.equal(filter.disabled,false);
  window.SteamClient.Settings.GetCurrentLanguage=async()=>'english';
@@ -179,8 +210,9 @@ test('filter-only panel makes no backend calls',async()=>{
  const plugin=(await import('./dist/filter.js')).default();
  await Promise.resolve();
  const rows=plugin.content.type().props.children.filter(Boolean);
- assert.equal(rows.length,2);
- assert.equal(rows[1].props.children.props.label,en.drain);
+ assert.equal(rows.length,3);
+ assert.equal(words(rows[1].props.children.props.children),en.history+"…");
+ assert.equal(rows[2].props.children.props.label,en.drain);
  assert.equal(rows[0].props.children.props.label,en.slow);
  for(const effect of effects)effect();
  assert.deepEqual(calls,[]);
@@ -211,10 +243,16 @@ test('Steam names, browser locales and all translated placeholders',async()=>{
    }
    for(const total of [0,1,7]){
      const text=describe({...fresh('v',0,total),plugs:3,ms:7200000},day,t);
-     assert.doesNotMatch(text,/[{}]|undefined/);
-     assert.ok(text.includes('3/15') && text.includes('2/20'));
+     assert.doesNotMatch(text.count+text.suggestion,/[{}]|undefined/);
+     assert.deepEqual(text.rows,[
+       {label:t.days,value:1,target:14},{label:t.plugs,value:3,target:15},{label:t.hours,value:2,target:20}
+     ]);
+     assert.equal(text.suggestion,t.historyWhy);
+     assert.notEqual(t.silent,t["low-power"]);
+     assert.equal(new Set([t.steamHint,t.silentHint,t.bannerHint]).size,3);
+     assert.notEqual(t.ecoHint,t.ecoOff);
    }
-   assert.equal(describe({...fresh('v',0),plugs:15,ms:72000000},14*day,t),t.ready);
+   assert.equal(describe({...fresh('v',0),plugs:15,ms:72000000},14*day,t).suggestion,t.ready);
  }
 });
 
@@ -395,11 +433,28 @@ test("real Full panel defaults, cancellation, delayed sleep, backend acknowledge
  globalThis.DFL={Router:{RunningApps:[]},Navigation:{CloseSideMenus(){}},showModal:m=>{modal=m;return {Close(){}}}};
  let effect=()=>{};
  SP_REACT.useEffect=f=>effect(f);
+ // esbuild captures React's hooks at module load. Override individual
+ // settings only in the configuration dialog, before starting any session.
+ const choices=new Map(),savedUseState=SP_REACT.useState;
+ SP_REACT.useState=x=>[choices.has(x)?choices.get(x):x,v=>choices.set(x,v)];
  const plugin=(await import('./dist/index.js?screen')).default();
+ SP_REACT.useState=savedUseState;
  await new Promise(r=>setImmediate(r));
  const button=plugin.content.type().props.children.at(-1).props.children.props;
  button.onClick();
- assert.equal(modal.type(modal.props).props.bOKDisabled,true);
+ const setupDisabled=modal.type(modal.props).props;
+ assert.equal(setupDisabled.bOKDisabled,true);
+ assert.equal(setupDisabled.strDescription.props.children[0],en.needDownload);
+ const inputs=setupDisabled.strDescription.props.children;
+ inputs[1].props.onChange({data:"30"});
+ inputs[2].props.onChange({data:"display"});
+ inputs[3].props.onChange(false);
+ const timed=modal.type(modal.props).props.strDescription.props.children;
+ choices.clear();
+ assert.equal(timed[1].props.description,en.endHint);
+ assert.equal(timed[2].props.description,en.restoreHint);
+ assert.equal(timed[3].props.description,en.ecoOff);
+ assert.equal(timed[3].props.checked,false);
  assert.deepEqual(calls,[]);
  const advance=async()=>{
    const [id,f]=timers.entries().next().value;
@@ -415,6 +470,9 @@ test("real Full panel defaults, cancellation, delayed sleep, backend acknowledge
    assert.equal(fields[2].props.selectedOption,"sleep");
    assert.equal(fields[3].props.checked,true);
    assert.equal(fields[3].props.label,en.eco);
+   assert.equal(fields[1].props.description,en.untilHint);
+   assert.equal(fields[2].props.description,en.sleepHint);
+   assert.equal(fields[3].props.description,en.ecoHint);
    setup.props.onOK();
    assert.deepEqual(calls,[]);
    await advance();
@@ -448,12 +506,14 @@ test("Full on another model exposes the alert options, explains the charge restr
  const effects=[];
  SP_REACT.useState=x=>[x?.status==="checking"?{status:"model"}:x,()=>{}];
  SP_REACT.useEffect=f=>effects.push(f);
+ localStorage.setItem("legion-power.mute.v1","off");
  const plugin=(await import('./dist/index.js?otherModel')).default();
  await new Promise(r=>setImmediate(r));
  const panel=plugin.content.type();
  assert.equal(panel.props.title,en.alerts);
  const rows=panel.props.children.filter(Boolean).map(r=>r.props.children.props);
  assert.deepEqual(rows.map(r=>r.label),[en.slow,en.drain,en.limit]);
+ assert.equal(rows[0].selectedOption,"steam");
  assert.equal(rows[2].disabled,true);
  assert.match(rows[2].description,/Legion Go S 83N6/);
  plugin.onDismount();

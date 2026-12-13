@@ -6,7 +6,7 @@ I built Legion Power for the **Lenovo Legion Go S running SteamOS**. This Decky 
 
 **Device support** · Tested on the Legion Go S (83N6) running SteamOS. Compatibility with other Legion Go models is unknown.
 
-**[Download Legion Power 0.6.2](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.2)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
+**[Download Legion Power 0.6.3](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
 
 > A weak charger can still drain the battery during play. Check the power source first. Leave the warning visible if the charge level is falling or the cause is unclear. The plugin cannot change USB-C power delivery.
 
@@ -25,28 +25,28 @@ Choose **Filter** if you only want fewer interruptions. Both packages have the s
 
 ### Compatibility
 
-A Full 0.6.2 build was checked on a Legion Go S 83N6 with SteamOS 3.9.8 and Decky Loader 3.3.1. The display and profile returned to their original state. Automatic sleep after a real Steam queue still needs confirmation. The screenshot shows Full 0.4.0. Steam Deck compatibility is unverified. A Steam update may change how the dialog or power status works.
+A Full 0.6.2 build was checked on a Legion Go S 83N6 with SteamOS 3.9.8 and Decky Loader 3.3.1. The display and profile returned to their original state. Automatic sleep after a real Steam queue still needs confirmation. The screenshot shows Full 0.6.3. Steam Deck compatibility is unverified. A Steam update may change how the dialog or power status works.
 
 ## Installation
 
-1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.2). GitHub’s automatic source ZIP cannot be installed directly.
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) first. Review the [permissions](SECURITY.md) and [build the ZIP](docs/BUILD.md) or [download a plugin ZIP](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.6.3). GitHub’s automatic source ZIP cannot be installed directly.
 2. Copy one versioned ZIP to the handheld. Check its hash against the trusted SHA256SUMS file. When changing editions, uninstall the previous edition first to avoid leaving a backend behind.
 3. Enable developer mode in Decky settings. Open **Developer → Install from ZIP**, select the file and review the prompt.
 4. Open **… → Decky → Legion Power**. The UI follows Steam’s language, with English as the fallback.
 
 ## Alerts and profiles
 
-- **Slow charger** offers the Steam dialog, one quiet banner per observed connection, or silence. The previous mute setting becomes Silent. An already connected charger does not trigger a banner when Decky loads.
-- **Battery drain on AC** independently warns once per connection when the battery loses at least two percentage points over five minutes with a sustained decline. The panel shows the observed trend. Steam’s low battery alerts stay available.
-- **Notify on profile change** in Full shows a banner when the Lenovo profile changes, including via Legion R + Y. The current profile appears below the switch.
+- **Slow Charger alert** lets you choose **Steam dialog**, **Quiet banner** or **Hide alert**. The banner appears at most once per connection. Silent mode from 0.6.2 becomes **Hide alert**. An already connected charger does not trigger a banner when Decky loads.
+- **Battery drain alert** independently warns once per connection when the battery loses at least two percentage points over five minutes with a sustained decline. When enabled, the panel shows changes in battery level. Steam’s low battery alerts stay available.
+- **Profile change alerts** in Full shows a banner when the Lenovo profile changes, including via Legion R + Y. The current profile appears below the switch.
 
 ## Display-off downloads in Full
 
-Connect power, close any game, start a local Steam download and choose **Downloads → Turn off display**. The device stays awake while transferring. Keep it ventilated and out of its case. A or B in the wake dialog ends the session.
+Connect power, close any game, start a local Steam download and open **Steam downloads → Configure…**. Review the options, then choose **Turn off display**. The device stays awake while transferring. Keep it ventilated and out of its case. A or B in the wake dialog ends the session.
 
-**Duration** defaults to **Until complete**. Choose 30 minutes or 1, 2 or 4 hours for a time limit. Reaching that limit restores the display even if downloads are still running.
+**Time limit** defaults to **Until complete**. Choose 30 minutes or 1, 2 or 4 hours for a time limit. Reaching that limit restores the display even if downloads are still running.
 
-**When finished** defaults to **Sleep**. After all observed local jobs finish successfully, the plugin waits for 60 uninterrupted seconds with no further work, restores control of the display and asks Steam to sleep. Choose **Restore display** to stay awake instead. Pausing, cancellation, lost connectivity, unplugging, opening a game or an uncertain result ends the session without requesting sleep. Jobs scheduled for later are excluded. Your usual sleep settings still apply.
+**After the last download** defaults to **Sleep**. After all observed local jobs finish successfully, the plugin waits for 60 uninterrupted seconds with no further work, restores control of the display and asks Steam to sleep. Choose **Restore display** to stay awake instead. Pausing, cancellation, lost connectivity, unplugging, opening a game or an uncertain result ends the session without requesting sleep. Jobs scheduled for later are excluded. Your usual sleep settings still apply.
 
 **Temporary Quiet profile** is on by default for each session. After the screen turns off, the plugin temporarily switches Balanced or Performance to the Lenovo Quiet preset. It leaves Quiet and Custom alone. It restores the original profile before sleep or when the session ends. If you switch profiles yourself, your choice takes priority. To keep the current profile, turn this option off before starting. The firmware controls the fan. Docked tests showed no consistent energy savings over Balanced.
 
@@ -54,11 +54,11 @@ On other models Full hides profile and download controls and disables the charge
 
 ## Charge limit and alert history
 
-**Steam dialog** is the default on a fresh install. Both **One banner per connection** and **Silent** also hide manual openings of the same dialog from battery details. Select **Steam dialog** to restore it and pause observation. Upgrades retain previous preferences and counters when available.
+**Steam dialog** is the default on a fresh install. Both **Quiet banner** and **Hide alert** also hide manual openings of the same dialog from battery details. Select **Steam dialog** to restore it and pause observation. Upgrades retain previous preferences and counters when available.
 
 **Limit charging to 80%** in Full reads the current Lenovo setting. Changing it requests conservation or normal mode. There is no adjustable percentage. If the device or control is unsupported, the switch is disabled.
 
-The counter covers hidden dialog requests on the current SteamOS and Steam client build. Each request restarts the quiet period. After **14 calendar days, 15 observed connections and 20 hours on AC** without another request, the panel suggests trying the filter off. It never switches itself off based on those numbers. This is a usage hint, not proof of a fix. See [how observations work](docs/BUILD.md#observation).
+With the filter on, open **Alert history…** to see how many popups were hidden on this SteamOS and Steam client build. The three bars show how long the filter has gone without another popup, how often you plugged in and how much time you spent on AC. Each request restarts the quiet period. After **14 calendar days, 15 observed connections and 20 hours on AC** without another request, the panel suggests trying the filter off. It never switches itself off based on those numbers. This is a usage hint, not proof of a fix. See [how observations work](docs/BUILD.md#observation).
 
 ## Remove or report a problem
 
