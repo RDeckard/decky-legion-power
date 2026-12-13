@@ -2,7 +2,9 @@
 
 [Français](README.fr.md) · [Security and permissions](SECURITY.md) · [Build and test](docs/BUILD.md) · [Changes](CHANGELOG.md)
 
-A small Decky plugin for people whose game keeps getting interrupted by Steam’s **Slow Charger** dialog on the Lenovo Legion Go S. It can hide that dialog, count how often Steam tries to open it, and suggest when to try playing without the filter.
+I built Legion Power for the **Lenovo Legion Go S running SteamOS**. This Decky plugin lets you hide the **Slow Charger** popup, count how often Steam tries to show it and see when it might be worth turning the filter off.
+
+**Device support** · I can only test on my Legion Go S (83N6). Compatibility with other Legion Go models is unknown.
 
 **[Download the 0.5.0 pre-release](https://github.com/RDeckard/decky-legion-power/releases/tag/v0.5.0)** · Choose Filter or Full. This is an independent project with AI-assisted development. It has not been reviewed by the Decky store, Valve or Lenovo.
 
@@ -23,7 +25,7 @@ Choose **Filter** if you only want fewer interruptions. Both packages have the s
 
 ### Compatibility
 
-Both public 0.4.0 ZIPs were tested on a Legion Go S 83N6 running SteamOS 3.9.8 and Decky Loader 3.3.1. We checked dialog suppression with a controlled trigger and verified the Lenovo switch against the firmware setting. The screenshot shows Full 0.4.0. Other Legion variants and Steam Deck are unverified. A Steam update may change the internal dialog or power status API.
+I’ve tested **Full 0.5.0** and both 0.4.0 editions on the 83N6 with SteamOS 3.9.8 and Decky Loader 3.3.1. The screenshot shows Full 0.4.0. Steam Deck compatibility is also unverified. A Steam update may change how the dialog or power status works.
 
 ## Installation
 
@@ -42,7 +44,11 @@ The counter covers hidden dialog requests on the current SteamOS and Steam clien
 
 ## Remove or report a problem
 
-If you want to change the charge limit, do so before removing Full. Uninstall through Decky settings. Restart Steam if a stale panel remains. The local counters may persist. For a compatibility report, include the edition, product code, SteamOS build, Steam client version, Decky version, dock and steps. Omit serial numbers, account IDs and private logs.
+If you want to change the charge limit, do so before removing Full. Uninstall through Decky settings. Restart Steam if a stale panel remains. The local counters may persist. To [report a compatibility issue](https://github.com/RDeckard/decky-legion-power/issues/new), include the edition, product code, SteamOS build, Steam client version, Decky version, dock and steps. Omit serial numbers, account IDs and private logs.
+
+## Ideas for the Legion Go S
+
+I love my Go S and I’d be happy to add more features. [Suggest an improvement on GitHub](https://github.com/RDeckard/decky-legion-power/issues/new) and tell me when it would come in handy.
 
 ## License
 
