@@ -199,23 +199,44 @@ test('built panel resolves Steam language and retains v2 history',async()=>{
  plugin.onDismount();
  assert.deepEqual(JSON.parse(localStorage.getItem(key)),previous);
 });
-test('filter-only panel makes no backend calls',async()=>{
- const calls=[];
+test("the unified panel keeps alerts and downloads usable when charging is read-only",async()=>{
+ const calls=[], states=[], effects=[];
  window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
-   _version:2,callable:name=>{calls.push(name);throw Error(name)},useQuickAccessVisible:()=>true
+   _version:2,callable:name=>async()=>{
+     calls.push(name);
+     if(name==="charge_status") return {status:"readonly",enabled:true};
+     return null;
+   },useQuickAccessVisible:()=>true
  });
- const effects=[];
- SP_REACT.useState=x=>[x,()=>{}];
+ let idx=0;
+ SP_REACT.useState=x=>{
+   const i=idx++;
+   if(!(i in states))states[i]=x;
+   return [states[i],v=>{states[i]=typeof v==="function"?v(states[i]):v}];
+ };
  SP_REACT.useEffect=f=>effects.push(f);
- const plugin=(await import('./dist/filter.js')).default();
+ const plugin=(await import('./dist/index.js?readonly')).default();
  await Promise.resolve();
- const rows=plugin.content.type().props.children.filter(Boolean);
- assert.equal(rows.length,3);
- assert.equal(words(rows[1].props.children.props.children),en.history+"…");
- assert.equal(rows[2].props.children.props.label,en.drain);
- assert.equal(rows[0].props.children.props.label,en.slow);
- for(const effect of effects)effect();
- assert.deepEqual(calls,[]);
+ function render(){
+   idx=0;effects.length=0;
+   return plugin.content.type().props.children.filter(Boolean).map(r=>r.props.children.props);
+ }
+ render();
+ const cleanup=effects.map(f=>f());
+ await new Promise(r=>setImmediate(r));
+ const [filter,history,drain,battery,profile,downloads]=render();
+ assert.equal(words(history.children),en.history+"…");
+ assert.equal(drain.label,en.drain);
+ assert.equal(filter.label,en.slow);
+ assert.equal(battery.disabled,true);
+ assert.equal(battery.checked,true);
+ assert.equal(battery.description,en.readonly);
+ assert.equal(downloads.disabled,false);
+ assert.equal(profile.label,en.profileToast);
+ await battery.onChange(false);
+ assert.ok(calls.includes("charge_status"));
+ assert.ok(!calls.includes("set_limit"));
+ cleanup.forEach(f=>f?.());
  plugin.onDismount();
 });
 test('Steam names, browser locales and all translated placeholders',async()=>{
@@ -317,9 +338,9 @@ test('real bundle only emits a silent toast once, preserves counters, restores S
  SP_REACT.useState=x=>[x,()=>{}];
  SP_REACT.useEffect=()=>{};
  window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit.connect=()=>({
-   _version:2,toaster:{toast:msg=>notices.push(msg)},useQuickAccessVisible:()=>true
+   _version:2,toaster:{toast:msg=>notices.push(msg)},useQuickAccessVisible:()=>true,callable:()=>async()=>null
  });
- const plugin=(await import('./dist/filter.js?powered')).default();
+ const plugin=(await import('./dist/index.js?powered')).default();
  await new Promise(r=>setImmediate(r));
  const row=()=>plugin.content.type().props.children[0].props.children.props;
  assert.equal(row().selectedOption,'silent');
@@ -409,7 +430,7 @@ test("elapsed duration returns to the display, never sleeps on timeout, no hidde
  assert.equal(check(snap(0,[doneJob(1)])),"stop");
  assert.notEqual(readyForScreen({...snap(),canSleep:false},"sleep"),"readyScreen");
 });
-test("real Full panel defaults, cancellation, delayed sleep, backend acknowledgement and last-second changes",async t=>{
+test("real unified panel defaults, cancellation, delayed sleep, backend acknowledgement and last-second changes",async t=>{
  const calls=[], timers=new Map();
  let modal,seq=0,now=1000000,scenario,sleeps=0;
  t.mock.method(Date,"now",()=>now); t.mock.method(performance,"now",()=>now);
@@ -506,7 +527,7 @@ test("real Full panel defaults, cancellation, delayed sleep, backend acknowledge
  assert.equal(sleeps,1);
 });
 
-test("Full on another model exposes the alert options, explains the charge restriction, hides profile and screen",async()=>{
+test("Panel on another model exposes the alert options, explains the charge restriction, hides profile and screen",async()=>{
  const effects=[];
  SP_REACT.useState=x=>[x?.status==="checking"?{status:"model"}:x,()=>{}];
  SP_REACT.useEffect=f=>effects.push(f);

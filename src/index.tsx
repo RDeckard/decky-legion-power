@@ -6,15 +6,13 @@ import {track} from "./tracker";
 import {screenController} from "./screen";
 import {messages} from "./language";
 
-declare const WITH_CHARGE:boolean;
-
 type Charge = {status:"ok"|"readonly"|"model"|"missing"|"checking", enabled?:boolean};
-const getCharge = WITH_CHARGE ? callable<[],Charge>("charge_status") : null;
-const setLimit = WITH_CHARGE ? callable<[boolean],boolean>("set_limit") : null;
+const getCharge = callable<[],Charge>("charge_status");
+const setLimit = callable<[boolean],boolean>("set_limit");
 
 export default definePlugin(() => {
-  const tracker=track(WITH_CHARGE ? callable<[],string|null>("power_profile") : null);
-  const screens=WITH_CHARGE ? screenController(callable<[string,boolean?],boolean>("display_session")) : null;
+  const tracker=track(callable<[],string|null>("power_profile"));
+  const screens=screenController(callable<[string,boolean?],boolean>("display_session"));
   let historyDialog:ReturnType<typeof showModal>|undefined;
   function showHistory(t:ReturnType<typeof messages>) {
     const report=tracker.history(t);
@@ -53,13 +51,13 @@ export default definePlugin(() => {
     useEffect(()=>{
       let active=true;
       if(visible) void tracker.pollProfile();
-      const timer=visible && WITH_CHARGE ? window.setInterval(()=>{if(!tracker.profileToast()) void tracker.pollProfile()},2500) : undefined;
+      const timer=visible ? window.setInterval(()=>{if(!tracker.profileToast()) void tracker.pollProfile()},2500) : undefined;
       tracker.refreshLanguage()
         .then(value=>{if(active) setMessages(value)});
       return ()=>{active=false;clearInterval(timer)};
     },[visible]);
     useEffect(()=>{
-      if(!getCharge || !visible || busy) return;
+      if(!visible || busy) return;
       let active=true;
       setCharge({status:"checking"});
       getCharge().then(v=>{
@@ -72,7 +70,7 @@ export default definePlugin(() => {
     },[visible,busy]);
     const disabled=busy || charge.status!=="ok";
     async function change(on:boolean) {
-      if(!setLimit || disabled || typeof on!=="boolean") return;
+      if(disabled || typeof on!=="boolean") return;
       setBusy(true);
       setError(null);
       try {
@@ -86,7 +84,7 @@ export default definePlugin(() => {
     const otherModel=charge.status==="model";
     const history=tracker.hasHistory();
     const trend=tracker.trend(t);
-    return <PanelSection title={!WITH_CHARGE || otherModel ? t.alerts : "Legion Go S"}>
+    return <PanelSection title={otherModel ? t.alerts : "Legion Go S"}>
       <PanelSectionRow><DropdownItem label={t.slow} disabled={!tracker.available()} layout="below"
         bottomSeparator={history?"none":"standard"} description={tracker.text(t)} selectedOption={tracker.mode()}
         rgOptions={[{data:"steam",label:t.steam},{data:"banner",label:t.banner},{data:"silent",label:t.silent}]}
@@ -99,15 +97,15 @@ export default definePlugin(() => {
         {trend && <span style={{display:"block",marginTop:4,fontVariantNumeric:"tabular-nums"}}>{trend}</span>}
       </span>}
         checked={tracker.drain()} onChange={tracker.setDrain}/></PanelSectionRow>
-      {WITH_CHARGE && <PanelSectionRow><ToggleField label={t.limit}
+      <PanelSectionRow><ToggleField label={t.limit}
         description={busy?t.checking:detail}
-        disabled={disabled} checked={charge.enabled===true} onChange={change}/></PanelSectionRow>}
-      {WITH_CHARGE && !otherModel && <PanelSectionRow><ToggleField label={t.profileToast}
+        disabled={disabled} checked={charge.enabled===true} onChange={change}/></PanelSectionRow>
+      {!otherModel && <PanelSectionRow><ToggleField label={t.profileToast}
         description={<span>{tracker.profileToast()?t.profileHint:t.profileOff}
           <span style={{display:"block",marginTop:4}}>{t.current.replace("{profile}",tracker.profileName(t))}</span>
         </span>} checked={tracker.profileToast()}
         onChange={tracker.setProfile}/></PanelSectionRow>}
-      {screens && !otherModel && <PanelSectionRow><ButtonItem layout="below" label={t.downloads}
+      {!otherModel && <PanelSectionRow><ButtonItem layout="below" label={t.downloads}
         description={charge.status==="missing"?t.noSessionSupport:t.downloadHint}
         disabled={charge.status==="checking" || charge.status==="missing"} onClick={()=>screens.open(t)}>{t.configure}</ButtonItem></PanelSectionRow>}
     </PanelSection>
@@ -117,6 +115,6 @@ export default definePlugin(() => {
     icon:<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor">
       <rect x="1" y="6" width="19" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="2"/>
       <path d="M22 10h2v4h-2zM11 7l-5 6h4l-1 4 6-7h-4z"/></svg>,
-    content:<Panel/>, onDismount(){historyDialog?.Close();screens?.close();tracker.close()}
+    content:<Panel/>, onDismount(){historyDialog?.Close();screens.close();tracker.close()}
   };
 });

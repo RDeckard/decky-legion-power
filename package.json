@@ -1,11 +1,11 @@
 {
   "name": "legion-power",
-  "version": "0.6.4",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
-    "test": "node --test test.mjs && python3 -B test.py",
+    "test": "node test.mjs && python3 -B test.py",
     "package": "pnpm build && pnpm test && python3 package.py"
   },
   "dependencies": {

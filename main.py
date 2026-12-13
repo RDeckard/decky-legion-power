@@ -1,4 +1,4 @@
-"""Only the verified Lenovo conservation switch is writable, on explicit request."""
+"""Legion Power. All plugin code runs under the regular handheld account."""
 from pathlib import Path
 import os
 import asyncio
@@ -19,43 +19,81 @@ class UnsupportedModel(RuntimeError):
 def read_limit():
     if VENDOR.read_text().strip() != "LENOVO" or MODEL.read_text().strip() != "83N6":
         raise UnsupportedModel("Unsupported model")
+    info = LIMIT.stat()
+    if info.st_uid != 0 or info.st_mode & 0o222 != 0o200 or LIMIT.is_symlink():
+        raise PermissionError("Unexpected control permissions")
     value = LIMIT.read_text().strip()
     if value not in ("0", "1"):
         raise RuntimeError("Unknown conservation mode")
     return value == "1"
 
 
-def writable():
-    info = LIMIT.stat()
-    return (info.st_uid == 0 and info.st_mode & 0o222 == 0o200
-            and not LIMIT.is_symlink() and os.access(LIMIT, os.W_OK))
+USER_ENV = {"PATH": "/usr/bin", "XDG_RUNTIME_DIR": "/run/user/1000",
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus"}
+
+
+def handheld_user():
+    return os.getuid() == os.geteuid() == 1000
+
+
+async def user_request(action):
+    if not handheld_user() or action not in ("check", "on", "off"):
+        raise PermissionError("Invalid user or operation")
+    helper = Path(__file__).absolute().with_name("charge.py")
+    # Delegate a fixed operation to the local user's manager. Never ask for a password.
+    client = await asyncio.create_subprocess_exec(
+        "/usr/bin/systemd-run", "--user", "--pipe", "--wait", "--collect", "--quiet",
+        "--no-ask-password", "--expand-environment=no", "--property=NoNewPrivileges=yes",
+        "--property=RuntimeMaxSec=12s", "--", "/usr/bin/python3", "-I", "-S", "-B",
+        str(helper), action, cwd="/", env=USER_ENV, stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        stdout, _ = await asyncio.wait_for(client.communicate(), timeout=15)
+    finally:
+        if client.returncode is None:
+            try:
+                client.kill()
+            except ProcessLookupError:
+                pass
+            await client.wait()
+    if client.returncode != 0 or stdout.strip() != b"ok":
+        raise RuntimeError("Missing UPower client acknowledgement")
 
 
 class Plugin:
+    _charge_lock = None
+
     async def charge_status(self):
         try:
             enabled = read_limit()
-            return {"enabled": enabled, "status": "ok" if writable() else "readonly"}
         except UnsupportedModel:
             return {"status": "model"}
         except (OSError, RuntimeError, UnicodeError):
             return {"status": "missing"}
+        try:
+            await user_request("check")
+        except (OSError, RuntimeError, UnicodeError):
+            return {"enabled": enabled, "status": "readonly"}
+        return {"enabled": enabled, "status": "ok"}
 
     async def set_limit(self, enabled):
         if type(enabled) is not bool:
             raise ValueError("Boolean required")
-        if read_limit() != enabled:
-            if not writable():
-                raise PermissionError("Read-only control")
-            # No create, truncate, shell, caller-controlled path or final symlink.
-            data = b"1\n" if enabled else b"0\n"
-            fd = os.open(LIMIT, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
-            try:
-                if os.write(fd, data) != len(data):
-                    raise OSError("Incomplete conservation mode write")
-            finally:
-                os.close(fd)
-        return read_limit()
+        if self._charge_lock is None:
+            self._charge_lock = asyncio.Lock()
+        if self._charge_lock.locked():
+            raise RuntimeError("Charge change in progress")
+        async with self._charge_lock:
+            if read_limit() == enabled:
+                return enabled
+            await user_request("on" if enabled else "off")
+            # UPower saves its own preference. Only a hardware read confirms the change.
+            for delay in (0.15, 0.35, 0.7, 1.0):
+                await asyncio.sleep(delay)
+                actual = read_limit()
+                if actual == enabled:
+                    break
+            return actual
 
     async def power_profile(self):
         try:
@@ -120,16 +158,16 @@ class Plugin:
                 return False
             if AC.read_text().strip() != "1":
                 return False
-            # Drop privileges before exec. The launcher inherits neither environment nor groups.
+            if not handheld_user():
+                return False
+            # Already running as the normal account. Do not call setgroups or setuid.
             helper = Path(__file__).absolute().with_name("display.py")
             guard = await asyncio.create_subprocess_exec(
                 "/usr/bin/systemd-inhibit", "--what=idle", "--mode=block",
                 "--who=LegionPower", "--why=Steam download", "/usr/bin/python3",
                 "-I", "-S", "-B", str(helper), action, *(["eco"] if eco else []),
-                user=1000, group=1000, extra_groups=(), cwd="/", start_new_session=True,
-                env={"PATH": "/usr/bin", "XDG_RUNTIME_DIR": "/run/user/1000",
-                     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
-                     "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
+                cwd="/", start_new_session=True,
+                env={**USER_ENV, "GAMESCOPE_WAYLAND_DISPLAY": "gamescope-0"},
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL)
             self._guard = guard

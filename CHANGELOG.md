@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.0 — 2026-12-13
+
+- One installable ZIP replaces Filter and Full. Existing alert preferences and local history keep their storage keys.
+- The Decky backend runs as the regular user. The plugin no longer requests root or writes directly to the firmware control.
+- On the Legion Go S 83N6, the 80% switch uses UPower in the active local session. The panel reads back the Lenovo setting. Unsupported or unauthorized changes are disabled.
+- The display worker inherits the regular user account. Quiet mode and downloads retain their existing safeguards.
+
 ## 0.6.4 — 2026-12-13
 
 - The panel explains what happens with alerts on and off in all 11 locales. Full also clarifies the charging limit and how long the profile banner stays on screen.

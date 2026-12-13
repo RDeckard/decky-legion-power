@@ -7,6 +7,6 @@
     "tags": [
       "battery"
     ],
-    "description": "Slow charger alerts, local counters and battery drain warnings for Legion Go S."
+    "description": "Charger and battery alerts, an 80% charge limit, profile banners and display-off downloads on Legion Go S. No root required."
   }
 }

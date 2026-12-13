@@ -1,77 +1,174 @@
-import main, unittest
-from unittest.mock import Mock, patch
+import unittest
+from unittest.mock import AsyncMock, Mock, call, patch
+
+import charge
+import display
+import main
+
 
 class TestLimit(unittest.IsolatedAsyncioTestCase):
-    async def test_switch(self):
-        model, limit = Mock(), Mock()
-        with patch.multiple(main, MODEL=model, LIMIT=limit, VENDOR=Mock()), patch.object(main, "writable", return_value=True):
-            main.VENDOR.read_text.return_value = "LENOVO"
-            model.read_text.return_value = '83N6\n'
-            limit.read_text.return_value = '1\n'
-            plugin = main.Plugin()
-            self.assertTrue((await plugin.charge_status())["enabled"])
-            self.assertTrue(await plugin.set_limit(True))
-            for bad in (1, '0', None):
-                with self.assertRaises(ValueError):
-                    await plugin.set_limit(bad)
-            model.read_text.return_value = 'unknown'
-            with self.assertRaises(RuntimeError):
-                await plugin.set_limit(False)
-            model.read_text.return_value = '83N6'
-            limit.read_text.return_value = '?'
-            with self.assertRaises(RuntimeError):
-                await plugin.set_limit(True)
-            limit.write_text.assert_not_called()
-            for before, after in [('1','0'),('0','1')]:
-                limit.read_text.side_effect=[before,after]
-                with patch.object(main.os, "open", return_value=33) as op, patch.object(main.os, "write", return_value=2) as write, patch.object(main.os, "close") as close:
-                    self.assertEqual(await plugin.set_limit(after=="1"),after=="1")
-                    op.assert_called_once_with(limit, main.os.O_WRONLY | main.os.O_NOFOLLOW | main.os.O_CLOEXEC)
-                    write.assert_called_once_with(33,(after+"\n").encode())
-                    close.assert_called_once_with(33)
+    def setUp(self):
+        for name, value in (("MODEL", "83N6\n"), ("VENDOR", "LENOVO\n"), ("LIMIT", "1\n")):
+            item = self.enterContext(patch.object(main, name))
+            item.read_text.return_value = value
+        main.LIMIT.stat.return_value = Mock(st_uid=0, st_mode=0o644)
+        main.LIMIT.is_symlink.return_value = False
+        self.request = self.enterContext(patch.object(main, "user_request"))
+        self.enterContext(patch.object(main.asyncio, "sleep", new_callable=AsyncMock))
+        self.plugin = main.Plugin()
 
-    async def test_capabilities(self):
-        plugin = main.Plugin()
-        with patch.multiple(main, MODEL=Mock(), VENDOR=Mock(), LIMIT=Mock()), patch.object(main.os, "access", return_value=True):
-            main.MODEL.read_text.return_value = "83N6"
-            main.VENDOR.read_text.return_value = "OTHER"
-            self.assertEqual(await plugin.charge_status(), {"status": "model"})
-            with self.assertRaises(main.UnsupportedModel):
-                await plugin.set_limit(False)
-            main.VENDOR.read_text.return_value = "LENOVO"
-            main.LIMIT.read_text.return_value = "1"
-            main.LIMIT.stat.return_value.st_uid = 0
-            main.LIMIT.is_symlink.return_value = False
-            main.LIMIT.stat.return_value.st_mode = 0o444
-            self.assertEqual(await plugin.charge_status(), {"status": "readonly", "enabled": True})
+    async def test_observe_only_on_panel_open_and_noop(self):
+        self.assertEqual(await self.plugin.charge_status(), {"status": "ok", "enabled": True})
+        self.assertTrue(await self.plugin.set_limit(True))
+        self.request.assert_called_once_with("check")
+        main.LIMIT.write_text.assert_not_called()
+
+    async def test_switch_uses_only_boolean_and_verifies_actual_state(self):
+        for bad in (1, 0, "0", "false", None, {}, []):
+            with self.assertRaises(ValueError):
+                await self.plugin.set_limit(bad)
+        self.request.assert_not_called()
+        for before, after, action in [("1", "0", "off"), ("0", "1", "on")]:
+            main.LIMIT.read_text.side_effect = [before, before, after]
+            self.assertEqual(await self.plugin.set_limit(after == "1"), after == "1")
+            self.request.assert_called_once_with(action)
+            self.request.reset_mock()
+        main.LIMIT.read_text.side_effect = None
+        # A successful reply alone must never change the displayed hardware value.
+        self.assertTrue(await self.plugin.set_limit(False))
+        main.LIMIT.write_text.assert_not_called()
+
+    async def test_no_root_fallback_or_concurrent_updates(self):
+        for error in [PermissionError(), TimeoutError(), FileNotFoundError(), RuntimeError()]:
+            self.request.side_effect = error
+            self.assertEqual(await self.plugin.charge_status(), {"status": "readonly", "enabled": True})
+            with self.assertRaises(type(error)):
+                await self.plugin.set_limit(False)
+        self.request.reset_mock()
+        async with self.plugin._charge_lock:
+            with self.assertRaises(RuntimeError):
+                await self.plugin.set_limit(False)
+        self.request.assert_not_called()
+        main.LIMIT.write_text.assert_not_called()
+
+    async def test_unsupported_unknown_or_untrusted_control(self):
+        main.MODEL.read_text.return_value = "other"
+        self.assertEqual(await self.plugin.charge_status(), {"status": "model"})
+        with self.assertRaises(main.UnsupportedModel):
+            await self.plugin.set_limit(False)
+        main.MODEL.read_text.return_value = "83N6"
+        for uid, mode, link in [(1000, 0o644, False), (0, 0o666, False), (0, 0o644, True)]:
+            main.LIMIT.stat.return_value = Mock(st_uid=uid, st_mode=mode)
+            main.LIMIT.is_symlink.return_value = link
             with self.assertRaises(PermissionError):
-                await plugin.set_limit(False)
-            main.LIMIT.stat.return_value.st_mode = 0o644
-            self.assertEqual(await plugin.charge_status(), {"status": "ok", "enabled": True})
-            main.LIMIT.read_text.side_effect = FileNotFoundError()
-            self.assertEqual(await plugin.charge_status(), {"status": "missing"})
-            main.LIMIT.write_text.assert_not_called()
+                await self.plugin.set_limit(False)
+        main.LIMIT.is_symlink.return_value = False
+        main.LIMIT.read_text.return_value = "unexpected"
+        with self.assertRaises(RuntimeError):
+            await self.plugin.set_limit(False)
+        main.LIMIT.read_text.side_effect = FileNotFoundError()
+        self.assertEqual(await self.plugin.charge_status(), {"status": "missing"})
+        self.request.assert_not_called()
 
-    async def test_untrusted_or_partial_write(self):
-        with patch.multiple(main, MODEL=Mock(), VENDOR=Mock(), LIMIT=Mock()), patch.object(main.os, "access", return_value=True), patch.object(main.os,"open", return_value=33) as op:
-            main.VENDOR.read_text.return_value = "LENOVO"
-            main.MODEL.read_text.return_value = "83N6"
-            main.LIMIT.read_text.return_value = "0"
-            plugin = main.Plugin()
-            for uid, mode, link in [(1000,0o644,False),(0,0o666,False),(0,0o644,True)]:
-                main.LIMIT.stat.return_value = Mock(st_uid=uid,st_mode=mode)
-                main.LIMIT.is_symlink.return_value = link
+
+class TestUserSession(unittest.IsolatedAsyncioTestCase):
+    async def test_explicit_user_and_fixed_helper(self):
+        with patch.object(main, "handheld_user", return_value=False) as user, \
+             patch.object(main.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as run:
+            with self.assertRaises(PermissionError):
+                await main.user_request("on")
+            user.return_value = True
+            with self.assertRaises(PermissionError):
+                await main.user_request("other")
+            run.assert_not_called()
+            client = run.return_value = Mock(returncode=0)
+            client.communicate = AsyncMock(return_value=(b"ok\n", None))
+            await main.user_request("check")
+            args = run.call_args.args
+            self.assertEqual(args[:2], ("/usr/bin/systemd-run", "--user"))
+            self.assertIn("--property=NoNewPrivileges=yes", args)
+            self.assertIn("--no-ask-password", args)
+            self.assertIn("--collect", args)
+            self.assertTrue(args[-2].endswith("/charge.py"))
+            self.assertEqual(args[-1], "check")
+            self.assertFalse(run.call_args.kwargs.get("shell", False))
+            client.communicate.return_value = (b"", None)
+            with self.assertRaises(RuntimeError):
+                await main.user_request("check")
+
+    async def test_client_timeout_stops_waiting(self):
+        client = Mock(returncode=None, communicate=AsyncMock(side_effect=TimeoutError()),
+                      wait=AsyncMock(return_value=1))
+        with patch.object(main, "handheld_user", return_value=True), \
+             patch.object(main.asyncio, "create_subprocess_exec", AsyncMock(return_value=client)):
+            with self.assertRaises(TimeoutError):
+                await main.user_request("on")
+        client.kill.assert_called_once()
+        client.wait.assert_awaited_once()
+
+    def test_wrong_user_locked_remote_or_inactive_session(self):
+        with patch.object(charge.os, "getuid", return_value=0) as uid, \
+             patch.object(charge.os, "geteuid", return_value=1000), \
+             patch.object(charge.Path, "read_text") as read, patch.object(charge, "run") as run:
+            with self.assertRaises(PermissionError):
+                charge.check_session()
+            uid.return_value = 1000
+            good = "User=1000\nActive=yes\nRemote=no\nSeat=seat0\nLockedHint=no"
+            for bad in ("Remote=yes", "Active=no", "LockedHint=yes", "User=1001", "Seat=seat1"):
+                read.side_effect = ["LENOVO", "83N6"]
+                run.side_effect = ["1", good + "\n" + bad]
                 with self.assertRaises(PermissionError):
-                    await plugin.set_limit(True)
-            op.assert_not_called()
-            main.LIMIT.is_symlink.return_value = False
-            with patch.object(main.os,"write",return_value=1), patch.object(main.os,"close") as close:
-                with self.assertRaises(OSError):
-                    await plugin.set_limit(True)
-                close.assert_called_once_with(33)
+                    charge.check_session()
+            read.side_effect = ["LENOVO", "83N6", "1 (test) " + "0 " * 20]
+            run.side_effect = ["1", good, PermissionError()]
+            with self.assertRaises(PermissionError):
+                charge.check_session()
+            self.assertEqual(run.call_args.args[:3], ("/usr/bin/pkcheck", "--action-id",
+                             "org.freedesktop.UPower.enable-charging-limit"))
+            self.assertNotIn("--allow-user-interaction", run.call_args.args)
 
-from unittest.mock import AsyncMock, call
-import display
+
+class TestUPower(unittest.TestCase):
+    def setUp(self):
+        self.session = self.enterContext(patch.object(charge, "check_session"))
+        self.run = self.enterContext(patch.object(charge, "run"))
+        self.run.return_value = 's "BAT0"\nb true\nu 4'
+        self.mode = self.enterContext(patch.object(charge, "MODE"))
+        self.types = self.enterContext(patch.object(charge, "TYPES"))
+        self.mode.read_text.return_value = "1"
+        self.types.read_text.return_value = "Fast Standard [Long_Life]"
+
+    def test_probe_never_writes_and_both_directions_use_exact_method(self):
+        for action in ("check", "on"):
+            self.run.reset_mock()
+            charge.request(action)
+            self.assertEqual(self.run.call_count, 1)
+            self.assertIn("get-property", self.run.call_args.args)
+        for action, arg in [("off", "false"), ("on", "true")]:
+            self.run.reset_mock()
+            charge.request(action)
+            self.assertEqual(self.run.call_count, 2)
+            self.assertEqual(self.run.call_args.args, (*charge.BUS, "call", *charge.TARGET,
+                                                      "EnableChargeThreshold", "b", arg))
+            self.assertIn("--allow-interactive-authorization=no", self.run.call_args.args)
+            self.mode.read_text.return_value = "0"
+            self.types.read_text.return_value = "Fast [Standard] Long_Life"
+
+    def test_refuse_nonfirmware_battery_fast_mode_or_conflicting_readings(self):
+        with self.assertRaises(ValueError):
+            charge.request("not an action")
+        self.session.assert_not_called()
+        for mode in ("[Fast] Standard Long_Life", "Fast [Standard] Long_Life", ""):
+            self.types.read_text.return_value = mode
+            with self.assertRaises(PermissionError):
+                charge.request("off")
+        self.types.read_text.return_value = "Fast Standard [Long_Life]"
+        for invalid in ('s "BAT1"\nb true\nu 4', 's "BAT0"\nb false\nu 4',
+                        's "BAT0"\nb true\nu 6', ''):
+            self.run.return_value = invalid
+            with self.assertRaises(PermissionError):
+                charge.request("off")
+        self.assertTrue(all("call" not in c.args for c in self.run.call_args_list))
 
 
 class TestFeatures(unittest.IsolatedAsyncioTestCase):
@@ -88,7 +185,8 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await plugin.power_profile())
             main.PROFILE.write_text.assert_not_called()
 
-    async def test_guard_launch(self):
+    @patch.object(main, "handheld_user", return_value=True)
+    async def test_guard_launch(self, user):
         plugin = main.Plugin()
         with patch.multiple(main, MODEL=Mock(), VENDOR=Mock(), AC=Mock()), patch.object(main.asyncio, "create_subprocess_exec", new_callable=AsyncMock) as spawn:
             for request in (None, True, 15, "15", "14", "30; false", "999", {}):
@@ -110,6 +208,10 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await plugin.display_session("30"))
             spawn.assert_not_called()
             main.AC.read_text.return_value = "1"
+            user.return_value = False
+            self.assertFalse(await plugin.display_session("30"))
+            spawn.assert_not_called()
+            user.return_value = True
             child = spawn.return_value = Mock(returncode=None)
             child.stdout.readline = AsyncMock(return_value=b"active\n")
             child.stdin.is_closing.return_value = False
@@ -122,7 +224,7 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(args[0],"/usr/bin/systemd-inhibit")
             self.assertIn("--what=idle",args)
             self.assertEqual(args[-1],"30")
-            self.assertEqual((kw["user"],kw["group"],kw["extra_groups"]),(1000,1000,()))
+            self.assertFalse({"user", "group", "extra_groups"} & kw.keys())
             self.assertTrue(await plugin.display_session("pulse"))
             child.stdin.write.assert_called_once_with(b"+")
             await plugin._unload()
@@ -135,7 +237,7 @@ class TestFeatures(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await plugin.display_session("until", True))
             args, kw = spawn.call_args
             self.assertEqual(args[-2:], ("until","eco"))
-            self.assertEqual(kw["user"], 1000)
+            self.assertNotIn("user", kw)
             self.assertEqual(kw["env"]["DBUS_SESSION_BUS_ADDRESS"], "unix:path=/run/user/1000/bus")
             await plugin._unload()
 
